@@ -30,6 +30,9 @@ The file appears in `app/build/outputs/apk/debug/`.
 4. Widget: long-press the home screen. Tiles: edit your Quick Settings panel.
 
 ## Features
+Your own car photo on the dashboard, spoiler, body kit, black roof, rim colours, clock, phone temperature,
+GPS speed with warning, trip distance, spoken welcome.
+
 Volume dial, play/pause, next/previous, lights (on/off, 12 patterns, colours), bass boost,
 equalizer presets, DJ sounds, scenes, your own presets, two speakers with balance,
 stereo link, 3D car you can rotate, garage with paint colours, sleep timer, volume limit, battery and firmware cards, widget, 3 Quick Settings tiles, black or white theme.

@@ -25,6 +25,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
 import com.eagleeye.sound.car.CarLook
 import com.eagleeye.sound.car.CarRenderer
+import com.eagleeye.sound.car.CarStyle
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.withContext
@@ -46,7 +47,7 @@ private data class Shot(val yaw: Float, val pitch: Float, val zoom: Float, val l
  */
 @Composable
 fun CarView(
-    paint: Int,
+    style: CarStyle,
     glow: Int?,
     playing: Boolean,
     autoSpin: Boolean,
@@ -105,21 +106,21 @@ fun CarView(
         val height = (fullHeight * scale).toInt().coerceIn(1, 1200)
 
         val shot by rememberUpdatedState(
-            Shot(view.yaw, view.pitch, view.zoom, listOf(paint, glow, tail, wheel)),
+            Shot(view.yaw, view.pitch, view.zoom, listOf(style, glow, tail, wheel)),
         )
         var image by remember { mutableStateOf<ImageBitmap?>(null) }
         LaunchedEffect(width, height) {
             val renderer = CarRenderer(width, height)
             snapshotFlow { shot }.conflate().collect { s ->
                 image = withContext(Dispatchers.Default) {
-                    val look = CarLook(s.look[0] as Int, s.look[1] as Int?, s.look[2] as Float, s.look[3] as Float)
+                    val look = CarLook(s.look[0] as CarStyle, s.look[1] as Int?, s.look[2] as Float, s.look[3] as Float)
                     val pixels = renderer.render(s.yaw, s.pitch, s.zoom, look)
                     Bitmap.createBitmap(pixels, width, height, Bitmap.Config.ARGB_8888).asImageBitmap()
                 }
             }
         }
         image?.let {
-            Image(it, contentDescription = "White sedan, swipe to rotate", Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
+            Image(it, contentDescription = "Your car, swipe to rotate", Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
         }
     }
 }

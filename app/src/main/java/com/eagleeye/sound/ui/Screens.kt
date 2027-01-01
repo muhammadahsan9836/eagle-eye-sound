@@ -257,13 +257,33 @@ fun SettingsScreen(
             auto = it
             store.autoReconnect = it
         }
+        Title("Driver")
+        var driver by remember { mutableStateOf(store.driverName) }
+        OutlinedTextField(
+            value = driver,
+            onValueChange = { driver = it.take(20); store.driverName = driver },
+            label = { Text("Your name") },
+            singleLine = true,
+        )
+        var greet by remember { mutableStateOf(store.greeting) }
+        Toggle("Say welcome when the app opens", greet) {
+            greet = it
+            store.greeting = it
+        }
+        var limit by remember { mutableStateOf(store.speedLimit) }
+        Text("Speed warning above $limit km/h", Modifier.fillMaxWidth())
+        Slider(
+            value = limit.toFloat(),
+            onValueChange = { limit = it.toInt(); store.speedLimit = limit },
+            valueRange = 40f..160f,
+        )
         Title("Dashboard cards")
         ALL_CARDS.forEach { card ->
             Toggle(card, card !in hidden) { show -> onHidden(if (show) hidden - card else hidden + card) }
         }
         Title("About")
         CarView(
-            paint = store.paint,
+            style = store.carStyle,
             glow = 0xFFFFFF,
             playing = false,
             autoSpin = true,

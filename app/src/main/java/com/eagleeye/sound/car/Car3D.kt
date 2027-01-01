@@ -26,12 +26,21 @@ data class V(val x: Float, val y: Float, val z: Float) {
     }
 }
 
-enum class Surface { PAINT, GLASS, DARK, CHROME, TYRE, HEADLIGHT, EYE, TAIL, FLOOR }
+enum class Surface { PAINT, GLASS, DARK, CHROME, TYRE, HEADLIGHT, EYE, TAIL, FLOOR, ROOF, RIM }
+
+/** What the driver customised. */
+data class CarStyle(
+    val paint: Int = 0xF4F6F9,
+    val rim: Int = 0xB9C0CA,
+    val spoiler: Boolean = true,
+    val bodyKit: Boolean = true,
+    val blackRoof: Boolean = false,
+)
 
 class Face(val points: List<V>, val surface: Surface)
 
 class CarLook(
-    val paint: Int = 0xF4F6F9,
+    val style: CarStyle = CarStyle(),
     /** Headlight colour, or null when the lights are off. */
     val glow: Int? = null,
     /** 0..1, brightens the tail lights (pulses while music plays). */
@@ -137,8 +146,8 @@ object CarModel {
             val pillar = (a[0] == 5f) || b[0] < -110f // B and C pillars
             listOf(1f, -1f).forEach { s ->
                 faces.quad(base(a, s), base(b, s), rail(b, s), rail(a, s), if (pillar) Surface.PAINT else Surface.GLASS)
-                faces.quad(rail(a, s), rail(b, s), roof(b, s), roof(a, s), Surface.PAINT)
-                faces.quad(roof(a, s), roof(b, s), crown(b), crown(a), if (screen) Surface.GLASS else Surface.PAINT)
+                faces.quad(rail(a, s), rail(b, s), roof(b, s), roof(a, s), Surface.ROOF)
+                faces.quad(roof(a, s), roof(b, s), crown(b), crown(a), if (screen) Surface.GLASS else Surface.ROOF)
             }
         }
     }
@@ -192,17 +201,40 @@ object CarModel {
                     val b = (2 * PI * (i + 1) / steps).toFloat()
                     faces.quad(ring(x, WHEEL_R, outer, a), ring(x, WHEEL_R, outer, b), ring(x, WHEEL_R, inner, b), ring(x, WHEEL_R, inner, a), Surface.TYRE)
                     faces.quad(ring(x, WHEEL_R, outer, a), ring(x, WHEEL_R, outer, b), ring(x, 23f, outer, b), ring(x, 23f, outer, a), Surface.TYRE)
-                    faces.quad(ring(x, 23f, outer, a), ring(x, 23f, outer, b), ring(x, 19f, outer, b), ring(x, 19f, outer, a), Surface.CHROME)
+                    faces.quad(ring(x, 23f, outer, a), ring(x, 23f, outer, b), ring(x, 19f, outer, b), ring(x, 19f, outer, a), Surface.RIM)
                     faces.add(Face(listOf(V(x, WHEEL_R, outer - 4f * s), ring(x, 19f, outer - 4f * s, a), ring(x, 19f, outer - 4f * s, b)), Surface.DARK))
                 }
                 for (k in 0 until 5) {
                     val a = -spin + (2 * PI * k / 5).toFloat()
                     val z = outer + .6f * s
-                    faces.quad(ring(x, 4f, z, a - 1.2f), ring(x, 21f, z, a - .15f), ring(x, 21f, z, a + .15f), ring(x, 4f, z, a + 1.2f), Surface.CHROME)
+                    faces.quad(ring(x, 4f, z, a - 1.2f), ring(x, 21f, z, a - .15f), ring(x, 21f, z, a + .15f), ring(x, 4f, z, a + 1.2f), Surface.RIM)
                 }
             }
         }
         return faces
+    }
+
+    private val spoilerParts: List<Face> = mutableListOf<Face>().apply {
+        val top = listOf(V(-216f, 121f, -76f), V(-216f, 121f, 76f), V(-192f, 116f, 76f), V(-192f, 116f, -76f))
+        val under = top.map { it + V(0f, -6f, 0f) }
+        add(Face(top, Surface.PAINT))
+        add(Face(under, Surface.DARK))
+        for (i in top.indices) {
+            val j = (i + 1) % top.size
+            quad(top[i], top[j], under[j], under[i], Surface.PAINT)
+        }
+        both(Surface.PAINT, V(-212f, 100f, 58f), V(-196f, 100f, 58f), V(-198f, 115f, 58f), V(-212f, 116f, 58f))
+    }
+
+    private val kitParts: List<Face> = mutableListOf<Face>().apply {
+        // side skirts
+        both(Surface.PAINT, V(-94f, 33f, 88f), V(94f, 33f, 88f), V(90f, 22f, 90f), V(-90f, 22f, 90f))
+        // front lip
+        add(Face(listOf(V(224f, 42f, -62f), V(224f, 42f, 62f), V(232f, 29f, 58f), V(232f, 29f, -58f)), Surface.PAINT))
+        add(Face(listOf(V(232f, 29f, -58f), V(232f, 29f, 58f), V(210f, 27f, 62f), V(210f, 27f, -62f)), Surface.DARK))
+        both(Surface.PAINT, V(224f, 42f, 62f), V(232f, 29f, 58f), V(180f, 25f, 84f), V(180f, 35f, 84f))
+        // rear diffuser
+        add(Face(listOf(V(-224f, 46f, -58f), V(-224f, 46f, 58f), V(-214f, 30f, 54f), V(-214f, 30f, -54f)), Surface.DARK))
     }
 
     private fun floor(): List<Face> = (0 until 40).map { i ->
@@ -211,7 +243,12 @@ object CarModel {
         Face(listOf(V(0f, -1f, 0f), V(245f * cos(a), -1f, 125f * sin(a)), V(245f * cos(b), -1f, 125f * sin(b))), Surface.FLOOR)
     }
 
-    fun faces(spin: Float): List<Face> = floor() + shell + wheels(spin)
+    fun faces(spin: Float, style: CarStyle): List<Face> {
+        val all = floor() + shell + wheels(spin)
+        val spoiler = if (style.spoiler) spoilerParts else emptyList()
+        val kit = if (style.bodyKit) kitParts else emptyList()
+        return all + spoiler + kit
+    }
 
     /** Points where the headlight glow is drawn. */
     val lamps = listOf(V(225f, 60f, 44f), V(225f, 60f, -44f))
@@ -247,7 +284,7 @@ class CarRenderer(private val width: Int, private val height: Int) {
         pixels.fill(0)
         depth.fill(0f)
         val camera = Camera(yaw, pitch, zoom, width, height)
-        val faces = CarModel.faces(look.spin)
+        val faces = CarModel.faces(look.spin, look.style)
         val normals = faces.map { ((it.points[1] - it.points[0]) cross (it.points[2] - it.points[0])).unit().let { n ->
             if (n == V(0f, 1f, 0f) && it.points.size > 3) ((it.points[2] - it.points[0]) cross (it.points[3] - it.points[0])).unit() else n
         } }
@@ -255,7 +292,7 @@ class CarRenderer(private val width: Int, private val height: Int) {
         // Average normals of neighbouring paint faces so the body looks smooth.
         val shared = HashMap<V, MutableList<V>>()
         faces.forEachIndexed { i, face ->
-            if (face.surface == Surface.PAINT || face.surface == Surface.TYRE) {
+            if (face.surface == Surface.PAINT || face.surface == Surface.ROOF || face.surface == Surface.TYRE) {
                 face.points.forEach { shared.getOrPut(it) { mutableListOf() }.add(normals[i]) }
             }
         }
@@ -301,7 +338,9 @@ class CarRenderer(private val width: Int, private val height: Int) {
             return argb(255, channel(16), channel(8), channel(0))
         }
         return when (surface) {
-            Surface.PAINT -> lit(look.paint, .55f, 30f, .35f)
+            Surface.PAINT -> lit(look.style.paint, .55f, 30f, .35f)
+            Surface.ROOF -> lit(if (look.style.blackRoof) 0x17191D else look.style.paint, .55f, 30f, .35f)
+            Surface.RIM -> lit(look.style.rim, .5f, 18f, .5f)
             Surface.GLASS -> lit(0x2B3A50, .6f, 60f, .65f)
             Surface.DARK -> lit(0x15171B, .7f, 20f, .08f)
             Surface.CHROME -> lit(0xB9C0CA, .5f, 18f, .5f)

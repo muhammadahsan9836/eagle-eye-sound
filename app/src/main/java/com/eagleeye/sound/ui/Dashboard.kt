@@ -1,6 +1,7 @@
 package com.eagleeye.sound.ui
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -41,6 +42,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -48,6 +50,7 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import com.eagleeye.sound.ble.BleManager
 import com.eagleeye.sound.ble.HubState
+import com.eagleeye.sound.car.CarStyle
 import com.eagleeye.sound.protocol.JblProtocol
 import kotlin.math.PI
 import kotlin.math.atan2
@@ -57,7 +60,9 @@ const val CARD_STATUS = "Connection"
 const val CARD_TRACK = "Current track"
 const val CARD_BATTERY = "Battery"
 const val CARD_FIRMWARE = "Firmware"
-val ALL_CARDS = listOf(CARD_STATUS, CARD_TRACK, CARD_BATTERY, CARD_FIRMWARE)
+const val CARD_CLOCK = "Clock and temperature"
+const val CARD_SPEED = "Speed and trip"
+val ALL_CARDS = listOf(CARD_CLOCK, CARD_SPEED, CARD_STATUS, CARD_TRACK, CARD_BATTERY, CARD_FIRMWARE)
 
 @Composable
 fun DashboardScreen(
@@ -65,22 +70,27 @@ fun DashboardScreen(
     ble: BleManager,
     wide: Boolean,
     hidden: Set<String>,
-    paint: Int,
+    style: CarStyle,
     autoSpin: Boolean,
+    speedLimit: Int,
+    showPhoto: Boolean,
+    onShowPhoto: (Boolean) -> Unit,
     onGarage: () -> Unit,
     onConnect: () -> Unit,
 ) {
     if (wide) {
         Row(Modifier.fillMaxSize().padding(12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             ScrollColumn(Modifier.weight(1f)) {
-                CarCard(state, paint, autoSpin, onGarage)
+                CarCard(state, style, autoSpin, showPhoto, onShowPhoto, onGarage)
+                DriveCards(hidden, speedLimit)
                 Cards(state, hidden, onConnect)
             }
             ScrollColumn(Modifier.weight(1f)) { Controls(state, ble) }
         }
     } else {
         ScrollColumn(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
-            CarCard(state, paint, autoSpin, onGarage)
+            CarCard(state, style, autoSpin, showPhoto, onShowPhoto, onGarage)
+            DriveCards(hidden, speedLimit)
             Controls(state, ble)
             Cards(state, hidden, onConnect)
         }
@@ -88,19 +98,39 @@ fun DashboardScreen(
 }
 
 @Composable
-private fun CarCard(state: HubState, paint: Int, autoSpin: Boolean, onGarage: () -> Unit) {
+private fun CarCard(
+    state: HubState,
+    style: CarStyle,
+    autoSpin: Boolean,
+    showPhoto: Boolean,
+    onShowPhoto: (Boolean) -> Unit,
+    onGarage: () -> Unit,
+) {
     val lit = state.connected.isNotEmpty() && state.setup.lightsOn
-    CarView(
-        paint = paint,
-        glow = if (lit) state.setup.color else null,
-        playing = state.playing && state.connected.isNotEmpty(),
-        autoSpin = autoSpin,
-        freeLook = false,
-        modifier = Modifier.fillMaxWidth().height(210.dp),
-    )
+    val photo = rememberCarPhoto()
+    val modifier = Modifier.fillMaxWidth().height(210.dp)
+    val image = photo.image
+    if (showPhoto && image != null) {
+        Image(image, contentDescription = "Your car photo", modifier = modifier, contentScale = ContentScale.Fit)
+    } else {
+        CarView(
+            style = style,
+            glow = if (lit) state.setup.color else null,
+            playing = state.playing && state.connected.isNotEmpty(),
+            autoSpin = autoSpin,
+            freeLook = false,
+            modifier = modifier,
+        )
+    }
     Row(verticalAlignment = Alignment.CenterVertically) {
-        Text("Swipe the car to turn it", style = MaterialTheme.typography.labelMedium, color = Steel)
-        TextButton(onClick = onGarage) { Text("Open garage") }
+        TextButton(onClick = onGarage) { Text("Garage") }
+        TextButton(onClick = {
+            photo.pick()
+            onShowPhoto(true)
+        }) { Text(if (image == null) "Add my photo" else "Change photo") }
+        if (image != null) {
+            TextButton(onClick = { onShowPhoto(!showPhoto) }) { Text(if (showPhoto) "3D car" else "My photo") }
+        }
     }
 }
 

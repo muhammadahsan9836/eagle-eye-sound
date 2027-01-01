@@ -1,6 +1,7 @@
 package com.eagleeye.sound.data
 
 import android.content.Context
+import com.eagleeye.sound.car.CarStyle
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -34,9 +35,33 @@ class Store(context: Context) {
         get() = prefs.getStringSet("hiddenCards", emptySet())?.toSet() ?: emptySet()
         set(value) = prefs.edit().putStringSet("hiddenCards", value).apply()
 
-    var paint: Int
-        get() = prefs.getInt("paint", 0xF4F6F9)
-        set(value) = prefs.edit().putInt("paint", value).apply()
+    var carStyle: CarStyle
+        get() = CarStyle(
+            paint = prefs.getInt("paint", 0xF4F6F9),
+            rim = prefs.getInt("rim", 0xB9C0CA),
+            spoiler = prefs.getBoolean("spoiler", true),
+            bodyKit = prefs.getBoolean("bodyKit", true),
+            blackRoof = prefs.getBoolean("blackRoof", false),
+        )
+        set(s) = prefs.edit().putInt("paint", s.paint).putInt("rim", s.rim)
+            .putBoolean("spoiler", s.spoiler).putBoolean("bodyKit", s.bodyKit)
+            .putBoolean("blackRoof", s.blackRoof).apply()
+
+    var showPhoto: Boolean
+        get() = prefs.getBoolean("showPhoto", false)
+        set(value) = prefs.edit().putBoolean("showPhoto", value).apply()
+
+    var driverName: String
+        get() = prefs.getString("driverName", "") ?: ""
+        set(value) = prefs.edit().putString("driverName", value).apply()
+
+    var greeting: Boolean
+        get() = prefs.getBoolean("greeting", true)
+        set(value) = prefs.edit().putBoolean("greeting", value).apply()
+
+    var speedLimit: Int
+        get() = prefs.getInt("speedLimit", 100)
+        set(value) = prefs.edit().putInt("speedLimit", value).apply()
 
     var autoSpin: Boolean
         get() = prefs.getBoolean("autoSpin", false)

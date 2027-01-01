@@ -60,7 +60,8 @@ fun AppRoot(
 ) {
     var dark by remember { mutableStateOf(store.darkTheme) }
     var hidden by remember { mutableStateOf(store.hiddenCards) }
-    var paint by remember { mutableStateOf(store.paint) }
+    var style by remember { mutableStateOf(store.carStyle) }
+    var showPhoto by remember { mutableStateOf(store.showPhoto) }
     var autoSpin by remember { mutableStateOf(store.autoSpin) }
     var showGarage by rememberSaveable { mutableStateOf(false) }
     var tab by rememberSaveable { mutableStateOf(Tab.DRIVE) }
@@ -140,8 +141,8 @@ fun AppRoot(
                         GarageScreen(
                             state = state,
                             ble = ble,
-                            paint = paint,
-                            onPaint = { paint = it; store.paint = it },
+                            style = style,
+                            onStyle = { style = it; store.carStyle = it },
                             autoSpin = autoSpin,
                             onAutoSpin = { autoSpin = it; store.autoSpin = it },
                             onClose = { showGarage = false },
@@ -150,7 +151,10 @@ fun AppRoot(
                         ConnectScreen(state, ble, scan)
                     } else when (tab) {
                         Tab.DRIVE -> DashboardScreen(
-                            state, ble, wide, hidden, paint, autoSpin,
+                            state, ble, wide, hidden, style, autoSpin,
+                            speedLimit = store.speedLimit,
+                            showPhoto = showPhoto,
+                            onShowPhoto = { showPhoto = it; store.showPhoto = it },
                             onGarage = { showGarage = true },
                         ) { showConnect = true }
                         Tab.SOUND -> SoundScreen(state, ble, store)

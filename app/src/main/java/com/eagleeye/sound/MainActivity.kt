@@ -3,6 +3,7 @@ package com.eagleeye.sound
 import android.Manifest
 import android.os.Build
 import android.os.Bundle
+import android.speech.tts.TextToSpeech
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -11,12 +12,29 @@ import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import com.eagleeye.sound.ui.AppRoot
 
 class MainActivity : ComponentActivity() {
+    private var voice: TextToSpeech? = null
+
+    /** Greets the driver with the phone's own offline voice. */
+    private fun greet(name: String) {
+        voice = TextToSpeech(applicationContext) { result ->
+            if (result == TextToSpeech.SUCCESS) {
+                voice?.speak("Welcome $name. Eagle eye is ready.", TextToSpeech.QUEUE_FLUSH, null, "hello")
+            }
+        }
+    }
+
+    override fun onDestroy() {
+        voice?.shutdown()
+        super.onDestroy()
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         installSplashScreen()
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         val app = application as EagleApp
         applyKeepScreenOn(app.store.keepScreenOn)
+        if (savedInstanceState == null && app.store.greeting) greet(app.store.driverName)
         setContent {
             AppRoot(
                 ble = app.ble,
