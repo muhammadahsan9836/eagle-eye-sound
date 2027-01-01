@@ -12,6 +12,8 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
+import com.eagleeye.sound.drive.DriveService
+import com.eagleeye.sound.media.MusicPlayer
 import com.eagleeye.sound.ui.AppRoot
 import com.eagleeye.sound.ui.StartScreen
 import androidx.compose.runtime.getValue
@@ -22,6 +24,17 @@ import androidx.compose.runtime.setValue
 class MainActivity : ComponentActivity() {
     private var welcome by mutableStateOf(false)
     private var leftAt = 0L
+
+    /** Stops everything the app is running and closes it. */
+    fun turnOff() {
+        val app = application as EagleApp
+        app.store.paused = true
+        DriveService.stop(this)
+        MusicPlayer.release()
+        app.ble.stopScan()
+        app.ble.state.value.speakers.map { it.address }.forEach(app.ble::disconnect)
+        finishAndRemoveTask()
+    }
 
     fun showWelcome() {
         welcome = true
@@ -48,6 +61,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         val app = application as EagleApp
+        app.store.paused = false
         applyKeepScreenOn(app.store.keepScreenOn)
         if (savedInstanceState == null) welcome = app.store.greeting
         setContent {

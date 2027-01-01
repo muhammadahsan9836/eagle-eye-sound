@@ -54,6 +54,10 @@ class DriveService : Service(), LocationListener {
 
     private val tick = object : Runnable {
         override fun run() {
+            if (!store.beltReminder && !store.speedVoice) {
+                stopSelf()
+                return
+            }
             val now = SystemClock.elapsedRealtime()
             // An old reading says nothing about whether the car is moving now.
             speed?.takeIf { now - fixedAt < 5000 }?.let { kmh ->
@@ -167,6 +171,10 @@ class DriveService : Service(), LocationListener {
         private const val CHANNEL = "drive"
         private const val ID = 7
         private const val STOP = "stop"
+
+        fun stop(context: Context) {
+            context.stopService(Intent(context, DriveService::class.java))
+        }
 
         fun start(context: Context) {
             runCatching { context.startForegroundService(Intent(context, DriveService::class.java)) }

@@ -88,6 +88,7 @@ import com.eagleeye.sound.media.rememberNowPlaying
 import com.eagleeye.sound.online.LiveMap
 import com.eagleeye.sound.online.rememberOutsideTemperature
 import androidx.compose.material.icons.filled.Apps
+import androidx.compose.material.icons.filled.PowerSettingsNew
 import androidx.compose.material.icons.filled.CalendarToday
 import androidx.compose.material.icons.filled.Equalizer
 import androidx.compose.material.icons.filled.GraphicEq
@@ -130,6 +131,7 @@ fun HomeScreen(
     var bigSpeed by rememberSaveable { mutableStateOf(false) }
     var bigMap by rememberSaveable { mutableStateOf(false) }
     var apps by rememberSaveable { mutableStateOf(false) }
+    var off by rememberSaveable { mutableStateOf(false) }
     var online by remember { mutableStateOf(store.online) }
     val hidden = remember { store.hiddenCards }
     val goOnline = { online = true; store.online = true }
@@ -146,7 +148,7 @@ fun HomeScreen(
                 }
             } else if (wide) {
                 Row(Modifier.fillMaxSize().padding(8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    SideMenu(onTab, { bigMap = true }) { apps = true }
+                    SideMenu(onTab, { bigMap = true }, { off = true }) { apps = true }
                     Column(Modifier.weight(1f).fillMaxHeight(), horizontalAlignment = Alignment.CenterHorizontally) {
                         Header(state, onGarage, onConnect) { bigSpeed = true }
                         CarStage(style, showPhoto, onShowPhoto, Modifier.fillMaxWidth().weight(1f))
@@ -174,16 +176,18 @@ fun HomeScreen(
                     Row {
                         TextButton(onClick = { bigMap = true }) { Text("Full map") }
                         TextButton(onClick = { apps = true }) { Text("Apps") }
+                        TextButton(onClick = { off = true }) { Text("Turn off") }
                     }
                 }
             }
             if (apps) AppsDialog { apps = false }
+            if (off) TurnOffDialog { off = false }
         }
     }
 }
 
 @Composable
-private fun SideMenu(onTab: (Tab) -> Unit, onMap: () -> Unit, onApps: () -> Unit) {
+private fun SideMenu(onTab: (Tab) -> Unit, onMap: () -> Unit, onOff: () -> Unit, onApps: () -> Unit) {
     val context = LocalContext.current
     var level by rememberSaveable { mutableIntStateOf(100) }
     Column(
@@ -210,6 +214,7 @@ private fun SideMenu(onTab: (Tab) -> Unit, onMap: () -> Unit, onApps: () -> Unit
             }
         }
         MenuItem(Icons.Filled.Settings, "Settings") { onTab(Tab.SETTINGS) }
+        MenuItem(Icons.Filled.PowerSettingsNew, "Off", onOff)
     }
 }
 

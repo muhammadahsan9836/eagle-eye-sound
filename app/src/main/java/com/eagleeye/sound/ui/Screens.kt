@@ -2,6 +2,7 @@
 
 package com.eagleeye.sound.ui
 
+import com.eagleeye.sound.drive.DriveService
 import android.net.Uri
 import com.eagleeye.sound.car.CarStyle
 import androidx.compose.ui.platform.LocalContext
@@ -262,19 +263,25 @@ fun SettingsScreen(
         SECTIONS.forEach { FilterChip(section == it, { section = it }, { Text(it) }) }
     }
     val body: @Composable ColumnScope.() -> Unit = {
+        var off by remember { mutableStateOf(false) }
+        FilledTonalButton(onClick = { off = true }) { Text("Turn off Eagle Eye") }
+        if (off) TurnOffDialog { off = false }
         Title(section)
         when (section) {
             "Welcome" -> WelcomeSettings(store)
             "Driving" -> {
+                val context = LocalContext.current
                 var belt by remember { mutableStateOf(store.beltReminder) }
                 Toggle("Remind me to fasten my seat belt", belt) {
                     belt = it
                     store.beltReminder = it
+                    if (it) DriveService.start(context)
                 }
                 var warn by remember { mutableStateOf(store.speedVoice) }
                 Toggle("Say \"drive carefully\" when too fast", warn) {
                     warn = it
                     store.speedVoice = it
+                    if (it) DriveService.start(context)
                 }
                 var limit by remember { mutableStateOf(store.speedLimit) }
                 Text("Speed warning above $limit km/h, repeated every 90 seconds", Modifier.fillMaxWidth())

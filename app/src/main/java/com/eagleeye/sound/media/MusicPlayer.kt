@@ -96,6 +96,14 @@ object MusicPlayer {
         playing = false
     }
 
+    /** Stops playback and gives the speakers back to other apps. */
+    fun release() {
+        runCatching { player?.release() }
+        player = null
+        playing = false
+        focus?.let { audio?.abandonAudioFocusRequest(it) }
+    }
+
     fun toggle(context: Context) {
         val current = player
         when {

@@ -12,7 +12,7 @@ import com.eagleeye.sound.data.Store
 class StartReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val store = Store(context)
-        if (!store.startWithCar || !Settings.canDrawOverlays(context)) return
+        if (store.paused || !store.startWithCar || !Settings.canDrawOverlays(context)) return
         val wanted = when (intent.action) {
             Intent.ACTION_BOOT_COMPLETED -> true
             BluetoothDevice.ACTION_ACL_CONNECTED -> {

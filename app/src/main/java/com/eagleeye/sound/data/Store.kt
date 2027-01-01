@@ -113,6 +113,11 @@ class Store(context: Context) {
         get() = prefs.getString("waveStyle", "Hills") ?: "Hills"
         set(value) = prefs.edit().putString("waveStyle", value).apply()
 
+    /** True after "Turn off", until the driver opens the app again. */
+    var paused: Boolean
+        get() = prefs.getBoolean("paused", false)
+        set(value) = prefs.edit().putBoolean("paused", value).apply()
+
     var speedLimit: Int
         get() = prefs.getInt("speedLimit", 100)
         set(value) = prefs.edit().putInt("speedLimit", value).apply()
