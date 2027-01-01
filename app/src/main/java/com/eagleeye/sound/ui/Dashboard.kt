@@ -52,6 +52,9 @@ import com.eagleeye.sound.ble.BleManager
 import com.eagleeye.sound.ble.HubState
 import com.eagleeye.sound.car.CarStyle
 import com.eagleeye.sound.protocol.JblProtocol
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
 import kotlin.math.PI
 import kotlin.math.atan2
 import kotlin.math.roundToInt
@@ -110,8 +113,12 @@ private fun CarCard(
     val photo = rememberCarPhoto()
     val modifier = Modifier.fillMaxWidth().height(210.dp)
     val image = photo.image
-    if (showPhoto && image != null) {
+    var showModel by rememberSaveable { mutableStateOf(false) }
+    val ownPhoto = showPhoto && image != null
+    if (ownPhoto && image != null) {
         Image(image, contentDescription = "Your car photo", modifier = modifier, contentScale = ContentScale.Fit)
+    } else if (!showModel) {
+        RealCarView(style.plate, modifier)
     } else {
         CarView(
             style = style,
@@ -128,8 +135,12 @@ private fun CarCard(
             photo.pick()
             onShowPhoto(true)
         }) { Text(if (image == null) "Add my photo" else "Change photo") }
-        if (image != null) {
-            TextButton(onClick = { onShowPhoto(!showPhoto) }) { Text(if (showPhoto) "3D car" else "My photo") }
+        TextButton(onClick = {
+            showModel = if (ownPhoto) false else !showModel
+            onShowPhoto(false)
+        }) { Text(if (ownPhoto || showModel) "Real car" else "3D car") }
+        if (image != null && !ownPhoto) {
+            TextButton(onClick = { onShowPhoto(true) }) { Text("My photo") }
         }
     }
 }
