@@ -259,6 +259,16 @@ fun SettingsScreen(
         }
         Title("Driver")
         WelcomeSettings(store)
+        var belt by remember { mutableStateOf(store.beltReminder) }
+        Toggle("Remind me to fasten my seat belt", belt) {
+            belt = it
+            store.beltReminder = it
+        }
+        var warn by remember { mutableStateOf(store.speedVoice) }
+        Toggle("Say \"drive carefully\" when too fast", warn) {
+            warn = it
+            store.speedVoice = it
+        }
         var limit by remember { mutableStateOf(store.speedLimit) }
         Text("Speed warning above $limit km/h", Modifier.fillMaxWidth())
         Slider(

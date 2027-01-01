@@ -102,6 +102,7 @@ fun HomeScreen(
     state: HubState,
     ble: BleManager,
     store: Store,
+    drive: Drive,
     wide: Boolean,
     style: CarStyle,
     showPhoto: Boolean,
@@ -110,7 +111,6 @@ fun HomeScreen(
     onGarage: () -> Unit,
     onConnect: () -> Unit,
 ) {
-    val drive = rememberDrive()
     var bigSpeed by rememberSaveable { mutableStateOf(false) }
     EagleTheme(dark = true) {
         Surface(Modifier.fillMaxSize(), color = Stage) {

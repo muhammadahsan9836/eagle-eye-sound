@@ -4,7 +4,9 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -101,77 +103,81 @@ fun AppRoot(
                 else -> tab = Tab.DRIVE
             }
         }
+        val drive = rememberDrive()
         val onHome = tab == Tab.DRIVE && !showGarage && !showConnect
-        Scaffold(
-            bottomBar = {
-                if (!wide) NavigationBar {
-                    Tab.entries.forEach {
-                        NavigationBarItem(
-                            selected = tab == it && !showConnect,
-                            onClick = { select(it) },
-                            icon = { Icon(it.icon(), contentDescription = null) },
-                            label = { Text(it.label) },
-                        )
+        Box {
+            Scaffold(
+                bottomBar = {
+                    if (!wide) NavigationBar {
+                        Tab.entries.forEach {
+                            NavigationBarItem(
+                                selected = tab == it && !showConnect,
+                                onClick = { select(it) },
+                                icon = { Icon(it.icon(), contentDescription = null) },
+                                label = { Text(it.label) },
+                            )
+                        }
                     }
-                }
-            },
-        ) { padding ->
-            Row(Modifier.fillMaxSize().padding(padding)) {
-                if (wide && !onHome) NavigationRail {
-                    Tab.entries.forEach {
-                        NavigationRailItem(
-                            selected = tab == it && !showConnect,
-                            onClick = { select(it) },
-                            icon = { Icon(it.icon(), contentDescription = it.label) },
-                        )
+                },
+            ) { padding ->
+                Row(Modifier.fillMaxSize().padding(padding)) {
+                    if (wide && !onHome) NavigationRail {
+                        Tab.entries.forEach {
+                            NavigationRailItem(
+                                selected = tab == it && !showConnect,
+                                onClick = { select(it) },
+                                icon = { Icon(it.icon(), contentDescription = it.label) },
+                            )
+                        }
                     }
-                }
-                Column(Modifier.fillMaxSize()) {
-                    val count = state.connected.size
-                    if (!onHome) TextButton(
-                        onClick = { showConnect = true; showGarage = false },
-                        modifier = Modifier.align(Alignment.End).padding(horizontal = 8.dp),
-                    ) {
-                        Icon(Icons.Filled.Bluetooth, contentDescription = null)
-                        Text(if (count == 0) "Connect speaker" else "$count connected")
-                    }
-                    state.message?.let {
-                        Text(it, Modifier.fillMaxWidth().padding(horizontal = 16.dp), color = EagleRed)
-                    }
-                    if (showGarage) {
-                        GarageScreen(
-                            state = state,
-                            ble = ble,
-                            style = style,
-                            onStyle = { style = it; store.carStyle = it },
-                            autoSpin = autoSpin,
-                            onAutoSpin = { autoSpin = it; store.autoSpin = it },
-                            onClose = { showGarage = false },
-                        )
-                    } else if (showConnect) {
-                        ConnectScreen(state, ble, scan)
-                    } else when (tab) {
-                        Tab.DRIVE -> HomeScreen(
-                            state, ble, store, wide, style,
-                            showPhoto = showPhoto,
-                            onShowPhoto = { showPhoto = it; store.showPhoto = it },
-                            onTab = { select(it) },
-                            onGarage = { showGarage = true },
-                        ) { showConnect = true }
-                        Tab.SOUND -> SoundScreen(state, ble, store)
-                        Tab.LIGHTS -> LightsScreen(state, ble)
-                        Tab.SCENES -> ScenesScreen(state, ble, store)
-                        Tab.SETTINGS -> SettingsScreen(
-                            store = store,
-                            dark = dark,
-                            onDark = { dark = it; store.darkTheme = it },
-                            hidden = hidden,
-                            onHidden = { hidden = it; store.hiddenCards = it },
-                            onKeepScreenOn = onKeepScreenOn,
-                        )
+                    Column(Modifier.fillMaxSize()) {
+                        val count = state.connected.size
+                        if (!onHome) TextButton(
+                            onClick = { showConnect = true; showGarage = false },
+                            modifier = Modifier.align(Alignment.End).padding(horizontal = 8.dp),
+                        ) {
+                            Icon(Icons.Filled.Bluetooth, contentDescription = null)
+                            Text(if (count == 0) "Connect speaker" else "$count connected")
+                        }
+                        state.message?.let {
+                            Text(it, Modifier.fillMaxWidth().padding(horizontal = 16.dp), color = EagleRed)
+                        }
+                        if (showGarage) {
+                            GarageScreen(
+                                state = state,
+                                ble = ble,
+                                style = style,
+                                onStyle = { style = it; store.carStyle = it },
+                                autoSpin = autoSpin,
+                                onAutoSpin = { autoSpin = it; store.autoSpin = it },
+                                onClose = { showGarage = false },
+                            )
+                        } else if (showConnect) {
+                            ConnectScreen(state, ble, scan)
+                        } else when (tab) {
+                            Tab.DRIVE -> HomeScreen(
+                                state, ble, store, drive, wide, style,
+                                showPhoto = showPhoto,
+                                onShowPhoto = { showPhoto = it; store.showPhoto = it },
+                                onTab = { select(it) },
+                                onGarage = { showGarage = true },
+                            ) { showConnect = true }
+                            Tab.SOUND -> SoundScreen(state, ble, store)
+                            Tab.LIGHTS -> LightsScreen(state, ble)
+                            Tab.SCENES -> ScenesScreen(state, ble, store)
+                            Tab.SETTINGS -> SettingsScreen(
+                                store = store,
+                                dark = dark,
+                                onDark = { dark = it; store.darkTheme = it },
+                                hidden = hidden,
+                                onHidden = { hidden = it; store.hiddenCards = it },
+                                onKeepScreenOn = onKeepScreenOn,
+                            )
+                        }
                     }
                 }
             }
+            DriveAlerts(drive, store, Modifier.align(Alignment.TopCenter).statusBarsPadding())
         }
     }
 }

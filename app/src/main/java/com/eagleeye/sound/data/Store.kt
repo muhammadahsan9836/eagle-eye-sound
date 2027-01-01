@@ -92,6 +92,14 @@ class Store(context: Context) {
         get() = prefs.getString("carDeviceName", "") ?: ""
         set(value) = prefs.edit().putString("carDeviceName", value).apply()
 
+    var beltReminder: Boolean
+        get() = prefs.getBoolean("beltReminder", true)
+        set(value) = prefs.edit().putBoolean("beltReminder", value).apply()
+
+    var speedVoice: Boolean
+        get() = prefs.getBoolean("speedVoice", true)
+        set(value) = prefs.edit().putBoolean("speedVoice", value).apply()
+
     var speedLimit: Int
         get() = prefs.getInt("speedLimit", 100)
         set(value) = prefs.edit().putInt("speedLimit", value).apply()
