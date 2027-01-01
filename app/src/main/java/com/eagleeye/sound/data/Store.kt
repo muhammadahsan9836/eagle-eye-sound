@@ -39,8 +39,8 @@ class Store(context: Context) {
         get() = CarStyle(
             paint = prefs.getInt("paint", 0xF4F6F9),
             rim = prefs.getInt("rim", 0xB9C0CA),
-            kit = prefs.getInt("kit", CarStyle.MILD),
-            plate = prefs.getString("plate", "") ?: "",
+            kit = prefs.getInt("kit", CarStyle.SPORT),
+            plate = prefs.getString("plate", "HU-764") ?: "HU-764",
             blackRoof = prefs.getBoolean("blackRoof", false),
         )
         set(s) = prefs.edit().putInt("paint", s.paint).putInt("rim", s.rim)

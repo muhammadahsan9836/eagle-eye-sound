@@ -118,7 +118,7 @@ private fun CarCard(
     if (ownPhoto && image != null) {
         Image(image, contentDescription = "Your car photo", modifier = modifier, contentScale = ContentScale.Fit)
     } else if (!showModel) {
-        RealCarView(style.plate, style.kit, modifier)
+        RealCarView(style.kit, modifier)
     } else {
         CarView(
             style = style,

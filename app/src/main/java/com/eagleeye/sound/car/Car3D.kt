@@ -33,9 +33,9 @@ data class CarStyle(
     val paint: Int = 0xF4F6F9,
     val rim: Int = 0xB9C0CA,
     /** [STOCK], [MILD] or [SPORT]. */
-    val kit: Int = MILD,
-    /** Number plate text. Typed by the owner and kept on the phone only. */
-    val plate: String = "",
+    val kit: Int = SPORT,
+    /** Number plate text shown on the 3D model. */
+    val plate: String = "HU-764",
     val blackRoof: Boolean = false,
 ) {
     companion object {

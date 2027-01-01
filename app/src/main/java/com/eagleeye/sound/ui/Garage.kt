@@ -72,7 +72,7 @@ fun GarageScreen(
             FilterChip(threeD, { threeD = true }, { Text("3D model") })
         }
         if (!threeD) {
-            RealCarView(style.plate, style.kit, Modifier.fillMaxWidth().weight(1f))
+            RealCarView(style.kit, Modifier.fillMaxWidth().weight(1f))
         } else {
             CarView(
                 style = style,
@@ -112,7 +112,7 @@ fun GarageScreen(
         OutlinedTextField(
             value = style.plate,
             onValueChange = { onStyle(style.copy(plate = it.uppercase().take(8))) },
-            label = { Text("Number plate (stays on this phone)") },
+            label = { Text("Number plate on the 3D model") },
             singleLine = true,
             modifier = Modifier.fillMaxWidth(),
         )

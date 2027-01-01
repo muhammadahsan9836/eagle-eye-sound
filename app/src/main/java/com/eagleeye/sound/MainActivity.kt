@@ -10,6 +10,11 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import com.eagleeye.sound.ui.AppRoot
+import com.eagleeye.sound.ui.StartScreen
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 
 class MainActivity : ComponentActivity() {
     private var voice: TextToSpeech? = null
@@ -34,9 +39,14 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         val app = application as EagleApp
         applyKeepScreenOn(app.store.keepScreenOn)
-        if (savedInstanceState == null && app.store.greeting) greet(app.store.driverName)
         setContent {
-            AppRoot(
+            var started by rememberSaveable { mutableStateOf(false) }
+            if (!started) {
+                StartScreen(app.store) { name ->
+                    if (app.store.greeting) greet(name)
+                    started = true
+                }
+            } else AppRoot(
                 ble = app.ble,
                 store = app.store,
                 permissions = app.ble.requiredPermissions() +
