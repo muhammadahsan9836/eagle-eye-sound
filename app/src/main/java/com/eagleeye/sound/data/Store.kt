@@ -100,6 +100,15 @@ class Store(context: Context) {
         get() = prefs.getBoolean("speedVoice", true)
         set(value) = prefs.edit().putBoolean("speedVoice", value).apply()
 
+    /** Live map and outside temperature. Off until the driver turns it on. */
+    var online: Boolean
+        get() = prefs.getBoolean("online", false)
+        set(value) = prefs.edit().putBoolean("online", value).apply()
+
+    var startSound: String
+        get() = prefs.getString("startSound", "Chime") ?: "Chime"
+        set(value) = prefs.edit().putString("startSound", value).apply()
+
     var speedLimit: Int
         get() = prefs.getInt("speedLimit", 100)
         set(value) = prefs.edit().putInt("speedLimit", value).apply()

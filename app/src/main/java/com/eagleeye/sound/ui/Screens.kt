@@ -2,6 +2,16 @@
 
 package com.eagleeye.sound.ui
 
+import com.eagleeye.sound.car.CarStyle
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.ColumnScope
+import android.provider.Settings
+import android.content.Intent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -233,60 +243,99 @@ private fun Toggle(label: String, checked: Boolean, onChange: (Boolean) -> Unit)
     }
 }
 
+private val SECTIONS = listOf("Welcome", "Driving", "Map and music", "Car", "Look", "About")
+
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun SettingsScreen(
     store: Store,
+    wide: Boolean,
     dark: Boolean,
     onDark: (Boolean) -> Unit,
     hidden: Set<String>,
     onHidden: (Set<String>) -> Unit,
     onKeepScreenOn: (Boolean) -> Unit,
 ) {
-    var keepOn by remember { mutableStateOf(store.keepScreenOn) }
-    var auto by remember { mutableStateOf(store.autoReconnect) }
+    var section by rememberSaveable { mutableStateOf(SECTIONS.first()) }
+    val chips: @Composable () -> Unit = {
+        SECTIONS.forEach { FilterChip(section == it, { section = it }, { Text(it) }) }
+    }
+    val body: @Composable ColumnScope.() -> Unit = {
+        Title(section)
+        when (section) {
+            "Welcome" -> WelcomeSettings(store)
+            "Driving" -> {
+                var belt by remember { mutableStateOf(store.beltReminder) }
+                Toggle("Remind me to fasten my seat belt", belt) {
+                    belt = it
+                    store.beltReminder = it
+                }
+                var warn by remember { mutableStateOf(store.speedVoice) }
+                Toggle("Say \"drive carefully\" when too fast", warn) {
+                    warn = it
+                    store.speedVoice = it
+                }
+                var limit by remember { mutableStateOf(store.speedLimit) }
+                Text("Speed warning above $limit km/h, repeated every 90 seconds", Modifier.fillMaxWidth())
+                Slider(
+                    value = limit.toFloat(),
+                    onValueChange = { limit = it.toInt(); store.speedLimit = limit },
+                    valueRange = 40f..160f,
+                )
+            }
+            "Map and music" -> {
+                val context = LocalContext.current
+                var online by remember { mutableStateOf(store.online) }
+                Toggle("Live map and outside temperature (internet)", online) {
+                    online = it
+                    store.online = it
+                }
+                Text("When on, your position is sent to OpenStreetMap (map) and Open-Meteo (weather).", Modifier.fillMaxWidth(), color = Steel)
+                FilledTonalButton(onClick = {
+                    runCatching { context.startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)) }
+                }) { Text("Allow song names from other apps") }
+            }
+            "Car" -> {
+                var style by remember { mutableStateOf(store.carStyle) }
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf("My car" to CarStyle.STOCK, "Mild kit" to CarStyle.MILD, "Sport kit" to CarStyle.SPORT).forEach { (label, kit) ->
+                        FilterChip(style.kit == kit, { style = style.copy(kit = kit); store.carStyle = style }, { Text(label) })
+                    }
+                }
+                RealCarView(style.kit, Modifier.fillMaxWidth().height(200.dp))
+            }
+            "Look" -> {
+                var keepOn by remember { mutableStateOf(store.keepScreenOn) }
+                var auto by remember { mutableStateOf(store.autoReconnect) }
+                Toggle("Dark theme", dark, onDark)
+                Toggle("Keep screen on (car mount)", keepOn) {
+                    keepOn = it
+                    store.keepScreenOn = it
+                    onKeepScreenOn(it)
+                }
+                Toggle("Reconnect the speaker when the app opens", auto) {
+                    auto = it
+                    store.autoReconnect = it
+                }
+            }
+            else -> {
+                Text("Eagle Eye Sound 1.0, inspired by the white 2005 Civic.")
+                Text("No analytics. Internet is used only for the live map and weather, and only if you turn them on.")
+                Text("Map: \u00A9 OpenStreetMap contributors. Weather: Open-Meteo.com.")
+                Text("Unofficial app. Not made or endorsed by JBL, Harman or Honda.")
+            }
+        }
+    }
 
-    ScrollColumn(page) {
-        Title("Settings")
-        Toggle("Black theme", dark, onDark)
-        Toggle("Keep screen on (car mount)", keepOn) {
-            keepOn = it
-            store.keepScreenOn = it
-            onKeepScreenOn(it)
+    if (wide) {
+        Row(page, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+            Column(Modifier.width(160.dp).verticalScroll(rememberScrollState())) { chips() }
+            ScrollColumn(Modifier.weight(1f), body)
         }
-        Toggle("Reconnect when the app opens", auto) {
-            auto = it
-            store.autoReconnect = it
+    } else {
+        ScrollColumn(page) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) { chips() }
+            body()
         }
-        Title("Driver")
-        WelcomeSettings(store)
-        var belt by remember { mutableStateOf(store.beltReminder) }
-        Toggle("Remind me to fasten my seat belt", belt) {
-            belt = it
-            store.beltReminder = it
-        }
-        var warn by remember { mutableStateOf(store.speedVoice) }
-        Toggle("Say \"drive carefully\" when too fast", warn) {
-            warn = it
-            store.speedVoice = it
-        }
-        var limit by remember { mutableStateOf(store.speedLimit) }
-        Text("Speed warning above $limit km/h", Modifier.fillMaxWidth())
-        Slider(
-            value = limit.toFloat(),
-            onValueChange = { limit = it.toInt(); store.speedLimit = limit },
-            valueRange = 40f..160f,
-        )
-        Title("About")
-        CarView(
-            style = store.carStyle,
-            glow = 0xFFFFFF,
-            playing = false,
-            autoSpin = true,
-            freeLook = false,
-            modifier = Modifier.fillMaxWidth().height(170.dp),
-        )
-        Text("Eagle Eye Sound 1.0, inspired by the white 2005 Civic.")
-        Text("Works offline. No internet permission, no analytics.")
-        Text("Unofficial app. Not made or endorsed by JBL, Harman or Honda.")
     }
 }

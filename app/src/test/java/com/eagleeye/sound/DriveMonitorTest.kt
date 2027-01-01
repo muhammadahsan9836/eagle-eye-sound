@@ -34,6 +34,6 @@ class DriveMonitorTest {
         assertEquals(none, m.update(100, 100, 1_000))
         assertEquals(listOf(Alert.SPEED), m.update(101, 100, 2_000))
         assertEquals(none, m.update(110, 100, 3_000))
-        assertEquals(listOf(Alert.SPEED), m.update(110, 100, 32_000))
+        assertEquals(listOf(Alert.SPEED), m.update(110, 100, 92_000))
     }
 }

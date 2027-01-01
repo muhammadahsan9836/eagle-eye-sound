@@ -63,6 +63,15 @@ import java.util.Locale
 fun badgeFile(context: Context) = File(context.filesDir, "badge")
 fun welcomeAudioFile(context: Context) = File(context.filesDir, "welcome_audio")
 
+val START_SOUNDS = listOf("Chime", "Rise", "Pulse", "None")
+
+fun startSoundId(name: String): Int? = when (name) {
+    "Rise" -> R.raw.rise
+    "Pulse" -> R.raw.pulse
+    "None" -> null
+    else -> R.raw.chime
+}
+
 /** The welcome lines with the driver's name and the time of day filled in. */
 fun welcomeLines(store: Store): List<String> {
     val hour = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
@@ -128,7 +137,7 @@ fun WelcomeScreen(store: Store, onDone: () -> Unit) {
         val own = welcomeAudioFile(context)
         runCatching {
             if (own.exists()) MediaPlayer().apply { setDataSource(own.path); prepare() }
-            else MediaPlayer.create(context, R.raw.chime)
+            else startSoundId(store.startSound)?.let { MediaPlayer.create(context, it) }
         }.getOrNull()
     }
     val ready = remember { mutableStateOf(false) }

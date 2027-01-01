@@ -74,11 +74,21 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.eagleeye.sound.ble.BleManager
 import com.eagleeye.sound.ble.HubState
 import com.eagleeye.sound.car.CarStyle
 import com.eagleeye.sound.data.Store
-import com.eagleeye.sound.protocol.JblProtocol
+import com.eagleeye.sound.media.Playing
+import com.eagleeye.sound.media.rememberNowPlaying
+import com.eagleeye.sound.online.LiveMap
+import com.eagleeye.sound.online.rememberOutsideTemperature
+import androidx.compose.material.icons.filled.Apps
+import androidx.compose.material.icons.filled.CalendarToday
+import androidx.compose.material.icons.filled.Equalizer
+import androidx.compose.material.icons.filled.GraphicEq
+import androidx.compose.material.icons.filled.Schedule
+import androidx.compose.material.icons.filled.Thermostat
+import androidx.compose.material.icons.filled.VolumeUp
+import androidx.compose.material3.LinearProgressIndicator
 import kotlinx.coroutines.delay
 import java.util.Date
 import kotlin.math.roundToInt
@@ -86,6 +96,7 @@ import kotlin.math.roundToInt
 private val Stage = Color(0xFF10131A)
 private val Panel = Color(0xFF1A1E28)
 private val Soft = Color(0xFF9AA2AE)
+private val Blue = Color(0xFF6F97F5)
 private val PanelShape = RoundedCornerShape(18.dp)
 
 private fun open(context: Context, intent: Intent) {
@@ -100,7 +111,6 @@ private fun openMap(context: Context, place: String) =
 @Composable
 fun HomeScreen(
     state: HubState,
-    ble: BleManager,
     store: Store,
     drive: Drive,
     wide: Boolean,
@@ -112,22 +122,33 @@ fun HomeScreen(
     onConnect: () -> Unit,
 ) {
     var bigSpeed by rememberSaveable { mutableStateOf(false) }
+    var bigMap by rememberSaveable { mutableStateOf(false) }
+    var apps by rememberSaveable { mutableStateOf(false) }
+    var online by remember { mutableStateOf(store.online) }
+    val goOnline = { online = true; store.online = true }
+    val outside = rememberOutsideTemperature(online, drive.place)
     EagleTheme(dark = true) {
         Surface(Modifier.fillMaxSize(), color = Stage) {
             if (bigSpeed) {
-                DriveView(state, ble, drive, store.speedLimit) { bigSpeed = false }
+                DriveView(drive, store.speedLimit, outside) { bigSpeed = false }
+            } else if (bigMap) {
+                Column(Modifier.fillMaxSize().padding(8.dp)) {
+                    BackHandler { bigMap = false }
+                    TextButton(onClick = { bigMap = false }) { Text("Close map") }
+                    DirectionPanel(drive, store, online, goOnline, Modifier.fillMaxWidth().weight(1f))
+                }
             } else if (wide) {
                 Row(Modifier.fillMaxSize().padding(8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    SideMenu(onTab)
+                    SideMenu(onTab, { bigMap = true }) { apps = true }
                     Column(Modifier.weight(1f).fillMaxHeight(), horizontalAlignment = Alignment.CenterHorizontally) {
                         Header(state, onGarage, onConnect) { bigSpeed = true }
                         CarStage(style, showPhoto, onShowPhoto, Modifier.fillMaxWidth().weight(1f))
                         Speed(drive, store.speedLimit)
-                        InfoBar()
+                        InfoBar(outside)
                     }
-                    Column(Modifier.width(250.dp).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        DirectionPanel(drive, store, Modifier.fillMaxWidth().weight(1f))
-                        MusicPanel(state, ble)
+                    Column(Modifier.width(260.dp).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        DirectionPanel(drive, store, online, goOnline, Modifier.fillMaxWidth().weight(1f))
+                        MusicPanel()
                     }
                 }
             } else {
@@ -139,17 +160,22 @@ fun HomeScreen(
                     Header(state, onGarage, onConnect) { bigSpeed = true }
                     CarStage(style, showPhoto, onShowPhoto, Modifier.fillMaxWidth().height(230.dp))
                     Speed(drive, store.speedLimit)
-                    InfoBar()
-                    MusicPanel(state, ble)
-                    DirectionPanel(drive, store, Modifier.fillMaxWidth().height(210.dp))
+                    InfoBar(outside)
+                    MusicPanel()
+                    DirectionPanel(drive, store, online, goOnline, Modifier.fillMaxWidth().height(260.dp))
+                    Row {
+                        TextButton(onClick = { bigMap = true }) { Text("Full map") }
+                        TextButton(onClick = { apps = true }) { Text("Apps") }
+                    }
                 }
             }
+            if (apps) AppsDialog { apps = false }
         }
     }
 }
 
 @Composable
-private fun SideMenu(onTab: (Tab) -> Unit) {
+private fun SideMenu(onTab: (Tab) -> Unit, onMap: () -> Unit, onApps: () -> Unit) {
     val context = LocalContext.current
     var level by rememberSaveable { mutableIntStateOf(100) }
     Column(
@@ -159,9 +185,11 @@ private fun SideMenu(onTab: (Tab) -> Unit) {
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         Text(DateFormat.getTimeFormat(context).format(rememberNow()), style = MaterialTheme.typography.titleMedium)
-        MenuItem(Icons.Filled.Map, "Maps") { openMap(context, "") }
-        MenuItem(Icons.Filled.MusicNote, "Sound") { onTab(Tab.SOUND) }
+        MenuItem(Icons.Filled.Map, "Maps", onMap)
+        MenuItem(Icons.Filled.MusicNote, "Music") { onTab(Tab.MUSIC) }
         MenuItem(Icons.Filled.Phone, "Phone") { open(context, Intent(Intent.ACTION_DIAL)) }
+        MenuItem(Icons.Filled.Apps, "Apps", onApps)
+        MenuItem(Icons.Filled.Equalizer, "Sound") { onTab(Tab.SOUND) }
         MenuItem(Icons.Filled.Lightbulb, "Lights") { onTab(Tab.LIGHTS) }
         MenuItem(Icons.Filled.Star, "Scenes") { onTab(Tab.SCENES) }
         MenuItem(Icons.Filled.BrightnessMedium, "$level%") {
@@ -259,31 +287,44 @@ private fun Speed(drive: Drive, limit: Int) {
 }
 
 @Composable
-private fun InfoBar() {
-    val context = LocalContext.current
-    val heat = rememberPhoneTemperature()
+private fun InfoBar(outside: Float?, modifier: Modifier = Modifier.fillMaxWidth()) {
+    val phone = rememberPhoneTemperature()
     val minutes = Trip.movingMillis / 60_000
+    val heat = outside ?: phone
     Row(
-        Modifier.fillMaxWidth().clip(PanelShape).background(Panel).padding(horizontal = 16.dp, vertical = 8.dp),
+        modifier.clip(PanelShape).background(Panel).padding(horizontal = 12.dp, vertical = 8.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
     ) {
-        Detail("$minutes min", "Drive time")
-        Detail(DateFormat.format("EEE d MMM", rememberNow()).toString(), "Date")
-        Detail(heat?.let { "${it.roundToInt()}\u00B0C" } ?: "--", "Phone temp")
+        Detail(Icons.Filled.Schedule, "$minutes min", "Drive time")
+        Detail(Icons.Filled.CalendarToday, DateFormat.format("EEE d MMM", rememberNow()).toString(), "Date")
+        Detail(
+            Icons.Filled.Thermostat,
+            heat?.let { "${it.roundToInt()}\u00B0C" } ?: "--",
+            if (outside != null) "Outside" else "Phone",
+        )
     }
 }
 
 @Composable
-private fun Detail(value: String, label: String) {
-    Column {
-        Text(value, style = MaterialTheme.typography.titleMedium)
-        Text(label, style = MaterialTheme.typography.labelSmall, color = Soft)
+private fun Detail(icon: ImageVector, value: String, label: String) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Icon(icon, contentDescription = null, tint = Blue, modifier = Modifier.size(20.dp))
+        Column(Modifier.padding(start = 6.dp)) {
+            Text(value, style = MaterialTheme.typography.titleMedium, maxLines = 1)
+            Text(label, style = MaterialTheme.typography.labelSmall, color = Soft)
+        }
     }
 }
 
-/** A compass showing the direction of travel, with shortcuts into the phone's map app. */
+/** A live map (or a compass while the map is off), with shortcuts to Home and Work. */
 @Composable
-private fun DirectionPanel(drive: Drive, store: Store, modifier: Modifier) {
+private fun DirectionPanel(
+    drive: Drive,
+    store: Store,
+    online: Boolean,
+    onOnline: () -> Unit,
+    modifier: Modifier,
+) {
     val context = LocalContext.current
     var editing by rememberSaveable { mutableStateOf<String?>(null) }
     var home by remember { mutableStateOf(store.homeAddress) }
@@ -294,19 +335,30 @@ private fun DirectionPanel(drive: Drive, store: Store, modifier: Modifier) {
 
     Column(modifier.clip(PanelShape).background(Panel).padding(10.dp)) {
         Text(heading ?: "Direction shows when you move", style = MaterialTheme.typography.labelMedium, color = Soft)
-        Canvas(Modifier.fillMaxWidth().weight(1f)) {
-            val radius = size.minDimension * .42f
-            drawCircle(Color(0xFF3A4252), radius, center, style = Stroke(2.dp.toPx()))
-            drawCircle(Color(0xFF3A4252), radius * .6f, center, style = Stroke(1.dp.toPx()))
-            rotate(bearing ?: 0f, center) {
-                val arrow = Path().apply {
-                    moveTo(center.x, center.y - radius * .75f)
-                    lineTo(center.x + radius * .38f, center.y + radius * .45f)
-                    lineTo(center.x, center.y + radius * .2f)
-                    lineTo(center.x - radius * .38f, center.y + radius * .45f)
-                    close()
+        val place = drive.place
+        if (online && place != null) {
+            LiveMap(place, bearing, Modifier.fillMaxWidth().weight(1f).clip(RoundedCornerShape(12.dp)))
+        } else {
+            Canvas(Modifier.fillMaxWidth().weight(1f)) {
+                val radius = size.minDimension * .42f
+                drawCircle(Color(0xFF3A4252), radius, center, style = Stroke(2.dp.toPx()))
+                drawCircle(Color(0xFF3A4252), radius * .6f, center, style = Stroke(1.dp.toPx()))
+                rotate(bearing ?: 0f, center) {
+                    val arrow = Path().apply {
+                        moveTo(center.x, center.y - radius * .75f)
+                        lineTo(center.x + radius * .38f, center.y + radius * .45f)
+                        lineTo(center.x, center.y + radius * .2f)
+                        lineTo(center.x - radius * .38f, center.y + radius * .45f)
+                        close()
+                    }
+                    drawPath(arrow, if (bearing == null) Soft else EagleRed)
                 }
-                drawPath(arrow, if (bearing == null) Soft else EagleRed)
+            }
+            if (!online) {
+                TextButton(onClick = onOnline) { Text("Turn on live map and weather") }
+                Text("Uses internet. Your position goes to the map and weather services.", style = MaterialTheme.typography.labelSmall, color = Soft)
+            } else {
+                TextButton(onClick = drive.ask) { Text(if (drive.granted) "Waiting for GPS" else "Allow location") }
             }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -347,48 +399,60 @@ private fun DirectionPanel(drive: Drive, store: Store, modifier: Modifier) {
 }
 
 @Composable
-private fun MusicPanel(state: HubState, ble: BleManager) {
-    val speaker = state.connected.firstOrNull()
+private fun MusicPanel() {
+    val now = rememberNowPlaying()
     Column(
         Modifier.fillMaxWidth().clip(PanelShape).background(Panel).padding(horizontal = 12.dp, vertical = 8.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Text(speaker?.status?.track ?: "Speaker music", maxLines = 1, overflow = TextOverflow.Ellipsis)
-        Text(
-            speaker?.status?.artist ?: if (speaker == null) "Not connected" else "Bluetooth",
-            style = MaterialTheme.typography.labelSmall,
-            color = Soft,
-            maxLines = 1,
+        SongName(now, Modifier.fillMaxWidth())
+        LinearProgressIndicator(
+            progress = { now.progress },
+            modifier = Modifier.fillMaxWidth().padding(top = 6.dp).height(3.dp),
+            color = Blue,
         )
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(20.dp)) {
-            IconButton(onClick = ble::previous) { Icon(Icons.Filled.SkipPrevious, contentDescription = "Previous track") }
-            FilledIconButton(onClick = ble::playPause, modifier = Modifier.size(56.dp)) {
-                Icon(
-                    if (state.playing) Icons.Filled.Pause else Icons.Filled.PlayArrow,
-                    contentDescription = if (state.playing) "Pause" else "Play",
-                )
-            }
-            IconButton(onClick = ble::next) { Icon(Icons.Filled.SkipNext, contentDescription = "Next track") }
-        }
+        Controls(now)
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Slider(
-                value = state.setup.volume.toFloat(),
-                onValueChange = { ble.setVolume(it.roundToInt()) },
-                valueRange = 0f..JblProtocol.MAX_VOLUME.toFloat(),
-                modifier = Modifier.weight(1f),
+            Icon(Icons.Filled.VolumeUp, contentDescription = "Volume", modifier = Modifier.size(18.dp))
+            Slider(value = now.volume, onValueChange = now.setVolume, modifier = Modifier.weight(1f).height(32.dp))
+            Text(" ${(now.volume * 100).roundToInt()}%", style = MaterialTheme.typography.labelMedium)
+        }
+    }
+}
+
+@Composable
+private fun SongName(now: Playing, modifier: Modifier) {
+    Row(modifier, verticalAlignment = Alignment.CenterVertically) {
+        Icon(
+            Icons.Filled.GraphicEq,
+            contentDescription = null,
+            tint = Blue,
+            modifier = Modifier.size(40.dp).clip(RoundedCornerShape(10.dp)).background(Stage).padding(8.dp),
+        )
+        Column(Modifier.padding(start = 10.dp)) {
+            Text(now.title, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(now.artist, style = MaterialTheme.typography.labelSmall, color = Soft, maxLines = 1)
+        }
+    }
+}
+
+@Composable
+private fun Controls(now: Playing) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+        IconButton(onClick = now.previous) { Icon(Icons.Filled.SkipPrevious, contentDescription = "Previous track") }
+        FilledIconButton(onClick = now.toggle, modifier = Modifier.size(52.dp)) {
+            Icon(
+                if (now.playing) Icons.Filled.Pause else Icons.Filled.PlayArrow,
+                contentDescription = if (now.playing) "Pause" else "Play",
             )
-            Text(" ${state.setup.volume * 100 / JblProtocol.MAX_VOLUME}%", style = MaterialTheme.typography.labelMedium)
         }
-        if (state.connected.size == 2) {
-            Slider(value = state.balance, onValueChange = ble::setBalance, valueRange = -1f..1f)
-            Text("Balance", style = MaterialTheme.typography.labelSmall, color = Soft)
-        }
+        IconButton(onClick = now.next) { Icon(Icons.Filled.SkipNext, contentDescription = "Next track") }
     }
 }
 
 /** Large speed for driving, with the time, direction and music controls. */
 @Composable
-private fun DriveView(state: HubState, ble: BleManager, drive: Drive, limit: Int, onClose: () -> Unit) {
+private fun DriveView(drive: Drive, limit: Int, outside: Float?, onClose: () -> Unit) {
     val context = LocalContext.current
     val view = LocalView.current
     val now = rememberNow()
@@ -399,14 +463,25 @@ private fun DriveView(state: HubState, ble: BleManager, drive: Drive, limit: Int
     }
     BackHandler(onBack = onClose)
     val over = (drive.speed ?: 0) > limit
+    val glow = if (over) EagleRed else Blue
+    val names = listOf("N", "NE", "E", "SE", "S", "SW", "W", "NW")
     Column(Modifier.fillMaxSize().padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Text(DateFormat.getTimeFormat(context).format(now), Modifier.weight(1f), style = MaterialTheme.typography.headlineMedium)
-            drive.bearing?.let { Text("${it.roundToInt()}\u00B0   ", color = Soft) }
-            FilledTonalButton(onClick = onClose) { Text("Close") }
+        Box(Modifier.fillMaxWidth()) {
+            Column(Modifier.align(Alignment.CenterStart)) {
+                Text(DateFormat.getTimeFormat(context).format(now), style = MaterialTheme.typography.headlineMedium)
+                Text(DateFormat.format("EEE d MMM", now).toString(), style = MaterialTheme.typography.labelMedium, color = Soft)
+            }
+            drive.bearing?.let {
+                Text(
+                    names[((it + 22.5f) / 45f).toInt() % 8] + "  " + it.roundToInt() + "\u00B0",
+                    Modifier.align(Alignment.Center),
+                    color = Soft,
+                )
+            }
+            FilledTonalButton(onClick = onClose, modifier = Modifier.align(Alignment.CenterEnd)) { Text("Close") }
         }
         Column(
-            Modifier.weight(1f).fillMaxWidth().background(Brush.radialGradient(listOf(Color(0x403D6BE0), Color.Transparent))),
+            Modifier.weight(1f).fillMaxWidth(),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center,
         ) {
@@ -414,19 +489,21 @@ private fun DriveView(state: HubState, ble: BleManager, drive: Drive, limit: Int
                 TextButton(onClick = drive.ask) { Text("Turn on GPS speed") }
             } else {
                 Text(drive.speed?.toString() ?: "--", fontSize = 130.sp, color = if (over) EagleRed else GlossWhite)
-                Text(if (over) "Slow down. Limit is $limit km/h" else "km/h", color = if (over) EagleRed else Soft)
+                Box(
+                    Modifier.fillMaxWidth(0.7f).height(3.dp)
+                        .background(Brush.horizontalGradient(listOf(Color.Transparent, glow, Color.Transparent))),
+                )
+                Text(if (over) "Drive carefully. Limit is $limit km/h" else "km/h", color = if (over) EagleRed else Soft)
             }
         }
-        InfoBar()
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(24.dp)) {
-            IconButton(onClick = ble::previous) { Icon(Icons.Filled.SkipPrevious, contentDescription = "Previous track") }
-            FilledIconButton(onClick = ble::playPause, modifier = Modifier.size(56.dp)) {
-                Icon(
-                    if (state.playing) Icons.Filled.Pause else Icons.Filled.PlayArrow,
-                    contentDescription = if (state.playing) "Pause" else "Play",
-                )
-            }
-            IconButton(onClick = ble::next) { Icon(Icons.Filled.SkipNext, contentDescription = "Next track") }
+        val playing = rememberNowPlaying()
+        InfoBar(outside)
+        Row(
+            Modifier.fillMaxWidth().padding(top = 8.dp).clip(PanelShape).background(Panel).padding(horizontal = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            SongName(playing, Modifier.weight(1f))
+            Controls(playing)
         }
     }
 }

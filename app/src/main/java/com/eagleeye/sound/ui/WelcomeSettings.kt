@@ -6,6 +6,8 @@ import android.bluetooth.BluetoothManager
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.media.MediaPlayer
+import android.media.MediaRecorder
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
@@ -20,6 +22,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Switch
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -65,6 +68,37 @@ fun WelcomeSettings(store: Store) {
     var carName by remember { mutableStateOf(store.carDeviceName) }
     var devices by remember { mutableStateOf<List<Pair<String, String>>?>(null) }
     var voiceIndex by remember { mutableIntStateOf(-1) }
+    var startSound by remember { mutableStateOf(store.startSound) }
+    var recorder by remember { mutableStateOf<MediaRecorder?>(null) }
+
+    fun startRecording() {
+        @Suppress("DEPRECATION")
+        val next = if (Build.VERSION.SDK_INT >= 31) MediaRecorder(context) else MediaRecorder()
+        runCatching {
+            next.setAudioSource(MediaRecorder.AudioSource.MIC)
+            next.setOutputFormat(MediaRecorder.OutputFormat.MPEG_4)
+            next.setAudioEncoder(MediaRecorder.AudioEncoder.AAC)
+            next.setOutputFile(welcomeAudioFile(context).path)
+            next.prepare()
+            next.start()
+        }.onSuccess { recorder = next }
+            .onFailure {
+                next.release()
+                Toast.makeText(context, "Could not start recording", Toast.LENGTH_SHORT).show()
+            }
+    }
+    fun stopRecording() {
+        recorder?.let { active ->
+            // stop() throws if almost nothing was recorded.
+            runCatching { active.stop() }.onFailure { welcomeAudioFile(context).delete() }
+            active.release()
+        }
+        recorder = null
+    }
+    val microphone = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
+        if (it) startRecording()
+    }
+    DisposableEffect(Unit) { onDispose { stopRecording() } }
 
     val voice = remember { TextToSpeech(context.applicationContext) {} }
     DisposableEffect(Unit) { onDispose { voice.shutdown() } }
@@ -117,6 +151,27 @@ fun WelcomeSettings(store: Store) {
             }) { Text("Choose badge picture") }
             TextButton(onClick = { badgeFile(context).delete() }) { Text("Remove") }
         }
+        Text("Start-up sound")
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            START_SOUNDS.forEach { choice ->
+                FilterChip(startSound == choice, {
+                    startSound = choice
+                    store.startSound = choice
+                    startSoundId(choice)?.let { id ->
+                        MediaPlayer.create(context, id)?.apply { setOnCompletionListener { it.release() }; start() }
+                    }
+                }, { Text(choice) })
+            }
+        }
+        FilledTonalButton(onClick = {
+            if (recorder != null) {
+                stopRecording()
+            } else if (context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
+                startRecording()
+            } else {
+                microphone.launch(Manifest.permission.RECORD_AUDIO)
+            }
+        }) { Text(if (recorder == null) "Record my own welcome" else "Stop and save") }
         Row {
             TextButton(onClick = { audio.launch(arrayOf("audio/*")) }) { Text("Use my own welcome audio") }
             TextButton(onClick = { welcomeAudioFile(context).delete() }) { Text("Remove") }

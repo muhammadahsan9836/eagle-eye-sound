@@ -14,6 +14,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Bluetooth
 import androidx.compose.material.icons.filled.Equalizer
 import androidx.compose.material.icons.filled.Lightbulb
+import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Speed
 import androidx.compose.material.icons.filled.Star
@@ -42,11 +43,12 @@ import com.eagleeye.sound.data.Store
 import kotlinx.coroutines.delay
 
 enum class Tab(val label: String) {
-    DRIVE("Drive"), SOUND("Sound"), LIGHTS("Lights"), SCENES("Scenes"), SETTINGS("Settings")
+    DRIVE("Drive"), MUSIC("Music"), SOUND("Sound"), LIGHTS("Lights"), SCENES("Scenes"), SETTINGS("Settings")
 }
 
 private fun Tab.icon() = when (this) {
     Tab.DRIVE -> Icons.Filled.Speed
+    Tab.MUSIC -> Icons.Filled.MusicNote
     Tab.SOUND -> Icons.Filled.Equalizer
     Tab.LIGHTS -> Icons.Filled.Lightbulb
     Tab.SCENES -> Icons.Filled.Star
@@ -156,17 +158,19 @@ fun AppRoot(
                             ConnectScreen(state, ble, scan)
                         } else when (tab) {
                             Tab.DRIVE -> HomeScreen(
-                                state, ble, store, drive, wide, style,
+                                state, store, drive, wide, style,
                                 showPhoto = showPhoto,
                                 onShowPhoto = { showPhoto = it; store.showPhoto = it },
                                 onTab = { select(it) },
                                 onGarage = { showGarage = true },
                             ) { showConnect = true }
+                            Tab.MUSIC -> MusicScreen(wide)
                             Tab.SOUND -> SoundScreen(state, ble, store)
                             Tab.LIGHTS -> LightsScreen(state, ble)
                             Tab.SCENES -> ScenesScreen(state, ble, store)
                             Tab.SETTINGS -> SettingsScreen(
                                 store = store,
+                                wide = wide,
                                 dark = dark,
                                 onDark = { dark = it; store.darkTheme = it },
                                 hidden = hidden,

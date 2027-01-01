@@ -1,6 +1,6 @@
 # Eagle Eye Sound
 
-An offline Android controller for JBL PartyBox speakers, styled after a white 2005 "Eagle Eye" Civic.
+An Android car dashboard and controller for JBL PartyBox speakers, styled after a white 2005 "Eagle Eye" Civic.
 Unofficial: not made or endorsed by JBL, Harman or Honda.
 
 ## Download on your phone
@@ -60,3 +60,7 @@ Speaker models differ. Test volume first, at a low level.
 - Stereo link needs two speakers already paired in stereo once with the official app.
 - Two speakers at once depends on your phone and models.
 - "Not reported" means the speaker did not send that value.
+
+## Internet use
+
+The live map (OpenStreetMap) and outside temperature (Open-Meteo) are off until you turn them on. Nothing else uses the internet.

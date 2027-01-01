@@ -35,6 +35,6 @@ class DriveMonitor {
         const val STOPPED = 3
         const val MOVING = 8
         const val LONG_STOP = 3 * 60_000L
-        const val REPEAT = 30_000L
+        const val REPEAT = 90_000L
     }
 }
