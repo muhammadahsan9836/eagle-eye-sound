@@ -1,0 +1,80 @@
+package com.eagleeye.sound.data
+
+import android.content.Context
+import org.json.JSONArray
+import org.json.JSONObject
+
+/** All user data stays in this app's private storage. */
+class Store(context: Context) {
+    private val prefs = context.applicationContext.getSharedPreferences("eagle", Context.MODE_PRIVATE)
+
+    var setup: SoundSetup
+        get() = prefs.getString("setup", null)?.let { runCatching { decode(JSONObject(it)) }.getOrNull() }
+            ?: SoundSetup()
+        set(value) = prefs.edit().putString("setup", encode(value).toString()).apply()
+
+    var lastAddress: String?
+        get() = prefs.getString("address", null)
+        set(value) = prefs.edit().putString("address", value).apply()
+
+    var autoReconnect: Boolean
+        get() = prefs.getBoolean("autoReconnect", true)
+        set(value) = prefs.edit().putBoolean("autoReconnect", value).apply()
+
+    var keepScreenOn: Boolean
+        get() = prefs.getBoolean("keepScreenOn", false)
+        set(value) = prefs.edit().putBoolean("keepScreenOn", value).apply()
+
+    var darkTheme: Boolean
+        get() = prefs.getBoolean("darkTheme", true)
+        set(value) = prefs.edit().putBoolean("darkTheme", value).apply()
+
+    /** Dashboard cards the user switched off. */
+    var hiddenCards: Set<String>
+        get() = prefs.getStringSet("hiddenCards", emptySet())?.toSet() ?: emptySet()
+        set(value) = prefs.edit().putStringSet("hiddenCards", value).apply()
+
+    var paint: Int
+        get() = prefs.getInt("paint", 0xF4F6F9)
+        set(value) = prefs.edit().putInt("paint", value).apply()
+
+    var autoSpin: Boolean
+        get() = prefs.getBoolean("autoSpin", false)
+        set(value) = prefs.edit().putBoolean("autoSpin", value).apply()
+
+    /** Safety limit: the app never sends a volume above this. */
+    var maxVolume: Int
+        get() = prefs.getInt("maxVolume", 32)
+        set(value) = prefs.edit().putInt("maxVolume", value).apply()
+
+    var presets: List<Preset>
+        get() = runCatching {
+            val array = JSONArray(prefs.getString("presets", "[]"))
+            List(array.length()) { i ->
+                val o = array.getJSONObject(i)
+                Preset(o.getString("name"), decode(o))
+            }
+        }.getOrDefault(emptyList())
+        set(value) {
+            val array = JSONArray()
+            value.forEach { array.put(encode(it.setup).put("name", it.name)) }
+            prefs.edit().putString("presets", array.toString()).apply()
+        }
+
+    private fun encode(s: SoundSetup) = JSONObject()
+        .put("volume", s.volume)
+        .put("bass", s.bass)
+        .put("eq", s.eq.name)
+        .put("lightsOn", s.lightsOn)
+        .put("pattern", s.pattern.name)
+        .put("color", s.color)
+
+    private fun decode(o: JSONObject) = SoundSetup(
+        volume = o.getInt("volume"),
+        bass = o.getInt("bass"),
+        eq = EqPreset.valueOf(o.getString("eq")),
+        lightsOn = o.getBoolean("lightsOn"),
+        pattern = LightPattern.valueOf(o.getString("pattern")),
+        color = o.getInt("color"),
+    )
+}
