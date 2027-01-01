@@ -1,71 +1,33 @@
 package com.eagleeye.sound.ui
 
-import android.os.SystemClock
-import android.speech.tts.TextToSpeech
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.foundation.layout.Row
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.eagleeye.sound.data.Store
-import com.eagleeye.sound.drive.DriveMonitor
-import kotlinx.coroutines.delay
+import com.eagleeye.sound.drive.DriveService
+import com.eagleeye.sound.drive.DriveState
 
-/** Speaks and shows the seat belt and speed reminders. The app cannot sense the belt itself. */
+/** Starts the reminder service and shows its warnings on screen. */
 @Composable
 fun DriveAlerts(drive: Drive, store: Store, modifier: Modifier = Modifier) {
     val context = LocalContext.current
-    val monitor = remember { DriveMonitor() }
-    val voice = remember { TextToSpeech(context.applicationContext) {} }
-    DisposableEffect(Unit) { onDispose { voice.shutdown() } }
-    val speed by rememberUpdatedState(drive.speed)
-    var belt by remember { mutableStateOf(false) }
-
-    fun say(text: String) {
-        tune(voice, store.voiceName)
-        voice.speak(text, TextToSpeech.QUEUE_ADD, null, text)
-    }
-
-    LaunchedEffect(Unit) {
-        while (true) {
-            speed?.let { kmh ->
-                monitor.update(kmh, store.speedLimit, SystemClock.elapsedRealtime()).forEach {
-                    when (it) {
-                        DriveMonitor.Alert.SEAT_BELT -> if (store.beltReminder) {
-                            belt = true
-                            say("Please fasten your seat belt.")
-                        }
-                        DriveMonitor.Alert.SPEED -> if (store.speedVoice) {
-                            say("Drive carefully. You are above ${store.speedLimit} kilometres per hour.")
-                        }
-                    }
-                }
-            }
-            delay(1000)
-        }
-    }
-    LaunchedEffect(belt) {
-        if (belt) {
-            delay(15_000)
-            belt = false
-        }
+    LaunchedEffect(drive.granted) {
+        if (drive.granted && (store.beltReminder || store.speedVoice)) DriveService.start(context)
     }
 
     val over = (drive.speed ?: 0) > store.speedLimit
+    val belt = DriveState.beltPending
     if (over || belt) {
         Card(
             modifier.fillMaxWidth().padding(12.dp),
@@ -73,10 +35,18 @@ fun DriveAlerts(drive: Drive, store: Store, modifier: Modifier = Modifier) {
         ) {
             Row(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    if (over) "Drive carefully! ${drive.speed} km/h" else "Please fasten your seat belt",
+                    listOfNotNull(
+                        if (belt) "Please fasten your seat belt" else null,
+                        if (over) "Drive carefully! ${drive.speed} km/h" else null,
+                    ).joinToString("  \u2022  "),
                     Modifier.weight(1f).padding(vertical = 8.dp),
                 )
-                if (!over) TextButton(onClick = { belt = false }) { Text("Done", color = GlossWhite) }
+                if (belt) {
+                    Button(
+                        onClick = DriveState::confirmBelt,
+                        colors = ButtonDefaults.buttonColors(containerColor = GlossWhite, contentColor = DeepBlack),
+                    ) { Text("Belt is on") }
+                }
             }
         }
     }

@@ -41,7 +41,7 @@ fun AppsDialog(onClose: () -> Unit) {
                     Text(
                         label,
                         Modifier.fillMaxWidth().clickable {
-                            context.packageManager.getLaunchIntentForPackage(name)?.let { context.startActivity(it) }
+                            runCatching { context.packageManager.getLaunchIntentForPackage(name)?.let { context.startActivity(it) } }
                             onClose()
                         }.padding(vertical = 12.dp),
                     )

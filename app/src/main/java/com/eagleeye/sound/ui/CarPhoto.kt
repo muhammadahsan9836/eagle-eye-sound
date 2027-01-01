@@ -58,6 +58,6 @@ fun rememberCarPhoto(): CarPhoto {
     }
     LaunchedEffect(version) { image = withContext(Dispatchers.IO) { load(context) } }
     return CarPhoto(image) {
-        launcher.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+        runCatching { launcher.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }
     }
 }

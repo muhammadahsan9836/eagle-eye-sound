@@ -44,6 +44,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.Stroke
+import com.eagleeye.sound.data.Store
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -126,7 +128,18 @@ private fun Player(modifier: Modifier) {
     Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
         Text(now.title, style = MaterialTheme.typography.titleLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
         Text(now.artist, color = Steel, maxLines = 1)
-        Wave(now.playing, Modifier.fillMaxWidth().height(70.dp))
+        val store = remember { Store(context) }
+        var wave by remember { mutableStateOf(store.waveStyle) }
+        fun turn(by: Int) {
+            wave = WAVES[Math.floorMod(WAVES.indexOf(wave) + by, WAVES.size)]
+            store.waveStyle = wave
+        }
+        Wave(wave, now.playing, Modifier.fillMaxWidth().height(90.dp))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            TextButton(onClick = { turn(-1) }) { Text("\u2039") }
+            Text(wave, style = MaterialTheme.typography.labelMedium)
+            TextButton(onClick = { turn(1) }) { Text("\u203A") }
+        }
         val own = MusicPlayer.song
         if (own != null) {
             var position by remember { mutableStateOf(0L) }
@@ -159,22 +172,44 @@ private fun Player(modifier: Modifier) {
     }
 }
 
+val WAVES = listOf("Hills", "Bars", "Rings")
+
 /** Decorative: it moves while music plays but does not analyse the sound. */
 @Composable
-private fun Wave(moving: Boolean, modifier: Modifier) {
+private fun Wave(style: String, moving: Boolean, modifier: Modifier) {
     val phase by rememberInfiniteTransition(label = "wave").animateFloat(
         0f, (2 * PI).toFloat(),
         infiniteRepeatable(tween(2000, easing = LinearEasing), RepeatMode.Restart),
         label = "phase",
     )
+    val blue = Color(0xFF6F97F5)
     Canvas(modifier) {
-        val bars = 48
-        val step = size.width / bars
-        for (i in 0 until bars) {
-            val swing = if (moving) 0.5f + 0.5f * sin(phase * (1 + i % 3) + i * 0.55f) else 0.05f
-            val tall = size.height * (0.08f + 0.8f * swing * sin(PI.toFloat() * (i + 0.5f) / bars))
-            val x = step * (i + 0.5f)
-            drawLine(Color(0xFF6F97F5), Offset(x, (size.height - tall) / 2), Offset(x, (size.height + tall) / 2), step * 0.4f)
+        val beat = if (moving) phase else 0f
+        val level = if (moving) 1f else 0.15f
+        when (style) {
+            "Bars" -> {
+                val bars = 48
+                val step = size.width / bars
+                for (i in 0 until bars) {
+                    val swing = 0.5f + 0.5f * sin(beat * (1 + i % 3) + i * 0.55f)
+                    val tall = size.height * (0.08f + 0.8f * level * swing * sin(PI.toFloat() * (i + 0.5f) / bars))
+                    val x = step * (i + 0.5f)
+                    drawLine(blue, Offset(x, (size.height - tall) / 2), Offset(x, (size.height + tall) / 2), step * 0.4f)
+                }
+            }
+            "Rings" -> for (i in 0 until 5) {
+                val grow = (i + beat / (2 * PI.toFloat())) / 5
+                drawCircle(blue.copy(alpha = 1f - grow), size.height / 2 * grow * (0.5f + level / 2), style = Stroke(2.dp.toPx()))
+            }
+            else -> for (row in 0 until 7) {
+                val dots = 60
+                for (i in 0..dots) {
+                    val x = size.width * i / dots
+                    val hill = sin(i * 0.18f + beat + row * 0.5f) * sin(PI.toFloat() * i / dots)
+                    val y = size.height * (0.4f + row * 0.08f) - hill * size.height * 0.35f * level
+                    drawCircle(blue.copy(alpha = 1f - row * 0.12f), 1.5.dp.toPx(), Offset(x, y))
+                }
+            }
         }
     }
 }

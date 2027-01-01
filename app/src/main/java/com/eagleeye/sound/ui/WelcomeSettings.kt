@@ -14,7 +14,6 @@ import android.provider.Settings
 import android.speech.tts.TextToSpeech
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -103,7 +102,7 @@ fun WelcomeSettings(store: Store) {
     val voice = remember { TextToSpeech(context.applicationContext) {} }
     DisposableEffect(Unit) { onDispose { voice.shutdown() } }
 
-    val badge = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+    val badge = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) copy(context, uri, badgeFile(context))
     }
     val audio = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
@@ -147,7 +146,8 @@ fun WelcomeSettings(store: Store) {
         }) { Text("Try next voice") }
         Row {
             TextButton(onClick = {
-                badge.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+                runCatching { badge.launch(arrayOf("image/*")) }
+                    .onFailure { Toast.makeText(context, "This device has no file picker", Toast.LENGTH_LONG).show() }
             }) { Text("Choose badge picture") }
             TextButton(onClick = { badgeFile(context).delete() }) { Text("Remove") }
         }
@@ -173,7 +173,10 @@ fun WelcomeSettings(store: Store) {
             }
         }) { Text(if (recorder == null) "Record my own welcome" else "Stop and save") }
         Row {
-            TextButton(onClick = { audio.launch(arrayOf("audio/*")) }) { Text("Use my own welcome audio") }
+            TextButton(onClick = {
+                runCatching { audio.launch(arrayOf("audio/*")) }
+                    .onFailure { Toast.makeText(context, "This device has no file picker", Toast.LENGTH_LONG).show() }
+            }) { Text("Use my own welcome audio") }
             TextButton(onClick = { welcomeAudioFile(context).delete() }) { Text("Remove") }
         }
         Option("Open by itself when the car starts", withCar) { wanted ->

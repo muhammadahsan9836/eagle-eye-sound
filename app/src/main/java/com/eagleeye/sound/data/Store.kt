@@ -69,7 +69,7 @@ class Store(context: Context) {
 
     var welcomeText: String
         get() = prefs.getString("welcomeText", null)
-            ?: "{greeting}\nWelcome, {name}\nYour journey begins\nHave a safe and beautiful journey"
+            ?: "{greeting}\nWelcome, {name}\nYour journey begins\nFasten your seat belt, sit back and enjoy\nMay every road be smooth and every turn be kind\nDrive with care and arrive with a smile\nHave a safe and beautiful journey"
         set(value) = prefs.edit().putString("welcomeText", value).apply()
 
     var voiceName: String
@@ -108,6 +108,10 @@ class Store(context: Context) {
     var startSound: String
         get() = prefs.getString("startSound", "Chime") ?: "Chime"
         set(value) = prefs.edit().putString("startSound", value).apply()
+
+    var waveStyle: String
+        get() = prefs.getString("waveStyle", "Hills") ?: "Hills"
+        set(value) = prefs.edit().putString("waveStyle", value).apply()
 
     var speedLimit: Int
         get() = prefs.getInt("speedLimit", 100)

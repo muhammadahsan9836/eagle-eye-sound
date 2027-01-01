@@ -64,7 +64,7 @@ fun rememberNowPlaying(): Playing {
     val level = audio.getStreamVolume(AudioManager.STREAM_MUSIC).toFloat() / max
     val volume = if (tick >= 0) level else 0f
     val setVolume = { fraction: Float ->
-        audio.setStreamVolume(AudioManager.STREAM_MUSIC, Math.round(fraction * max), 0)
+        runCatching { audio.setStreamVolume(AudioManager.STREAM_MUSIC, Math.round(fraction * max), 0) }
         tick = SystemClock.elapsedRealtime()
     }
 

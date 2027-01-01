@@ -1,5 +1,11 @@
 package com.eagleeye.sound.ui
 
+import androidx.compose.material.icons.filled.Wifi
+import androidx.compose.foundation.layout.Spacer
+import android.provider.Settings
+import android.net.NetworkCapabilities
+import android.net.ConnectivityManager
+import android.bluetooth.BluetoothManager
 import android.app.Activity
 import android.content.Context
 import android.content.Intent
@@ -125,6 +131,7 @@ fun HomeScreen(
     var bigMap by rememberSaveable { mutableStateOf(false) }
     var apps by rememberSaveable { mutableStateOf(false) }
     var online by remember { mutableStateOf(store.online) }
+    val hidden = remember { store.hiddenCards }
     val goOnline = { online = true; store.online = true }
     val outside = rememberOutsideTemperature(online, drive.place)
     EagleTheme(dark = true) {
@@ -144,11 +151,12 @@ fun HomeScreen(
                         Header(state, onGarage, onConnect) { bigSpeed = true }
                         CarStage(style, showPhoto, onShowPhoto, Modifier.fillMaxWidth().weight(1f))
                         Speed(drive, store.speedLimit)
-                        InfoBar(outside)
+                        if ("Info bar" !in hidden) InfoBar(outside)
                     }
                     Column(Modifier.width(260.dp).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        DirectionPanel(drive, store, online, goOnline, Modifier.fillMaxWidth().weight(1f))
-                        MusicPanel()
+                        if ("Map" !in hidden) DirectionPanel(drive, store, online, goOnline, Modifier.fillMaxWidth().weight(1f))
+                        else Spacer(Modifier.weight(1f))
+                        if ("Music" !in hidden) MusicPanel()
                     }
                 }
             } else {
@@ -160,9 +168,9 @@ fun HomeScreen(
                     Header(state, onGarage, onConnect) { bigSpeed = true }
                     CarStage(style, showPhoto, onShowPhoto, Modifier.fillMaxWidth().height(230.dp))
                     Speed(drive, store.speedLimit)
-                    InfoBar(outside)
-                    MusicPanel()
-                    DirectionPanel(drive, store, online, goOnline, Modifier.fillMaxWidth().height(260.dp))
+                    if ("Info bar" !in hidden) InfoBar(outside)
+                    if ("Music" !in hidden) MusicPanel()
+                    if ("Map" !in hidden) DirectionPanel(drive, store, online, goOnline, Modifier.fillMaxWidth().height(260.dp))
                     Row {
                         TextButton(onClick = { bigMap = true }) { Text("Full map") }
                         TextButton(onClick = { apps = true }) { Text("Apps") }
@@ -185,6 +193,7 @@ private fun SideMenu(onTab: (Tab) -> Unit, onMap: () -> Unit, onApps: () -> Unit
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         Text(DateFormat.getTimeFormat(context).format(rememberNow()), style = MaterialTheme.typography.titleMedium)
+        StatusIcons()
         MenuItem(Icons.Filled.Map, "Maps", onMap)
         MenuItem(Icons.Filled.MusicNote, "Music") { onTab(Tab.MUSIC) }
         MenuItem(Icons.Filled.Phone, "Phone") { open(context, Intent(Intent.ACTION_DIAL)) }
@@ -201,6 +210,34 @@ private fun SideMenu(onTab: (Tab) -> Unit, onMap: () -> Unit, onApps: () -> Unit
             }
         }
         MenuItem(Icons.Filled.Settings, "Settings") { onTab(Tab.SETTINGS) }
+    }
+}
+
+/** Wi-Fi and Bluetooth state under the clock. Tap one to open its settings. */
+@Composable
+private fun StatusIcons() {
+    val context = LocalContext.current
+    val now = rememberNow()
+    val wifi = remember(now) {
+        runCatching {
+            val manager = context.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+            manager.getNetworkCapabilities(manager.activeNetwork)?.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) == true
+        }.getOrDefault(false)
+    }
+    val bluetooth = remember(now) {
+        runCatching {
+            (context.getSystemService(Context.BLUETOOTH_SERVICE) as BluetoothManager).adapter?.isEnabled == true
+        }.getOrDefault(false)
+    }
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Icon(
+            Icons.Filled.Wifi, contentDescription = "Wi-Fi", tint = if (wifi) Blue else Soft,
+            modifier = Modifier.size(16.dp).clickable { open(context, Intent(Settings.ACTION_WIFI_SETTINGS)) },
+        )
+        Icon(
+            Icons.Filled.Bluetooth, contentDescription = "Bluetooth", tint = if (bluetooth) Blue else Soft,
+            modifier = Modifier.size(16.dp).clickable { open(context, Intent(Settings.ACTION_BLUETOOTH_SETTINGS)) },
+        )
     }
 }
 
@@ -334,10 +371,21 @@ private fun DirectionPanel(
     val heading = bearing?.let { names[((it + 22.5f) / 45f).toInt() % 8] + " " + it.roundToInt() + "\u00B0" }
 
     Column(modifier.clip(PanelShape).background(Panel).padding(10.dp)) {
-        Text(heading ?: "Direction shows when you move", style = MaterialTheme.typography.labelMedium, color = Soft)
         val place = drive.place
+        if (!online || place == null) {
+            Text(heading ?: "Direction shows when you move", style = MaterialTheme.typography.labelMedium, color = Soft)
+        }
         if (online && place != null) {
-            LiveMap(place, bearing, Modifier.fillMaxWidth().weight(1f).clip(RoundedCornerShape(12.dp)))
+            Box(Modifier.fillMaxWidth().weight(1f).clip(RoundedCornerShape(12.dp))) {
+                LiveMap(place, bearing, Modifier.fillMaxSize())
+                if (heading != null) {
+                    Text(
+                        heading,
+                        Modifier.padding(6.dp).clip(RoundedCornerShape(50)).background(Stage).padding(horizontal = 10.dp, vertical = 4.dp),
+                        style = MaterialTheme.typography.labelMedium,
+                    )
+                }
+            }
         } else {
             Canvas(Modifier.fillMaxWidth().weight(1f)) {
                 val radius = size.minDimension * .42f

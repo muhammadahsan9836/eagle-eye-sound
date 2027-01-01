@@ -2,6 +2,7 @@
 
 package com.eagleeye.sound.ui
 
+import android.net.Uri
 import com.eagleeye.sound.car.CarStyle
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -243,7 +244,7 @@ private fun Toggle(label: String, checked: Boolean, onChange: (Boolean) -> Unit)
     }
 }
 
-private val SECTIONS = listOf("Welcome", "Driving", "Map and music", "Car", "Look", "About")
+private val SECTIONS = listOf("Welcome", "Driving", "Map and music", "Car", "Tiles", "Look", "Access", "About")
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -303,6 +304,35 @@ fun SettingsScreen(
                     }
                 }
                 RealCarView(style.kit, Modifier.fillMaxWidth().height(200.dp))
+            }
+            "Tiles" -> {
+                Text("Choose what the home screen shows.", Modifier.fillMaxWidth())
+                listOf("Map", "Music", "Info bar").forEach { tile ->
+                    Toggle(tile, tile !in hidden) { show -> onHidden(if (show) hidden - tile else hidden + tile) }
+                }
+            }
+            "Access" -> {
+                val context = LocalContext.current
+                fun launch(action: String, own: Boolean) {
+                    runCatching {
+                        context.startActivity(
+                            Intent(action).apply { if (own) data = Uri.parse("package:" + context.packageName) },
+                        )
+                    }
+                }
+                Text("Check these if something does not work.", Modifier.fillMaxWidth())
+                FilledTonalButton(onClick = { launch(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, true) }) {
+                    Text("Location, Bluetooth, music, microphone")
+                }
+                FilledTonalButton(onClick = { launch(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS, false) }) {
+                    Text("Song names from other apps")
+                }
+                FilledTonalButton(onClick = { launch(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, true) }) {
+                    Text("Open by itself (display over apps)")
+                }
+                FilledTonalButton(onClick = { launch("com.android.settings.TTS_SETTINGS", false) }) {
+                    Text("Voice (text to speech)")
+                }
             }
             "Look" -> {
                 var keepOn by remember { mutableStateOf(store.keepScreenOn) }

@@ -156,24 +156,32 @@ fun WelcomeScreen(store: Store, onDone: () -> Unit) {
     LaunchedEffect(Unit) {
         runCatching { sound?.start() }
         badgeAlpha.animateTo(1f, tween(900))
-        delay(1300)
-        showCar = true
-        reveal.animateTo(1f, tween(1500, easing = FastOutSlowInEasing))
+        val own = welcomeAudioFile(context).exists()
         // The driver's own recording replaces the spoken voice.
-        if (!welcomeAudioFile(context).exists() && ready.value) {
-            tune(voice, store.voiceName)
-            voice.speak(lines.joinToString(". "), TextToSpeech.QUEUE_FLUSH, null, "welcome")
+        if (!own) {
+            var wait = 0
+            while (!ready.value && wait < 3000) {
+                delay(100)
+                wait += 100
+            }
+            if (ready.value) {
+                tune(voice, store.voiceName)
+                voice.speak(lines.joinToString(". "), TextToSpeech.QUEUE_FLUSH, null, "welcome")
+            }
         }
         for (i in lines.indices) {
             shown = i + 1
-            delay(1100)
+            delay(1600)
         }
         var waited = 0
-        while (waited < 30_000 && (voice.isSpeaking || runCatching { sound?.isPlaying }.getOrNull() == true)) {
+        while (waited < 40_000 && (voice.isSpeaking || runCatching { sound?.isPlaying }.getOrNull() == true)) {
             delay(250)
             waited += 250
         }
-        delay(2500)
+        delay(800)
+        showCar = true
+        reveal.animateTo(1f, tween(1500, easing = FastOutSlowInEasing))
+        delay(5000)
         onDone()
     }
     BackHandler(onBack = onDone)
@@ -189,13 +197,34 @@ fun WelcomeScreen(store: Store, onDone: () -> Unit) {
         ) {
             Crossfade(showCar, animationSpec = tween(700), label = "welcome") { carStage ->
                 if (!carStage) {
-                    Box(Modifier.fillMaxSize().graphicsLayer { alpha = badgeAlpha.value }, contentAlignment = Alignment.Center) {
-                        val picture = badge
-                        if (picture != null) {
-                            Image(picture, contentDescription = "Badge", modifier = Modifier.fillMaxSize(0.5f), contentScale = ContentScale.Fit)
-                        } else {
-                            Text("HONDA", color = GlossWhite, fontSize = 52.sp, letterSpacing = 12.sp, fontWeight = FontWeight.Light)
+                    Column(
+                        Modifier.fillMaxSize().padding(20.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Center,
+                    ) {
+                        Box(
+                            Modifier.fillMaxWidth().weight(1f).graphicsLayer { alpha = badgeAlpha.value },
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            val picture = badge
+                            if (picture != null) {
+                                Image(picture, contentDescription = "Badge", modifier = Modifier.fillMaxSize(0.8f), contentScale = ContentScale.Fit)
+                            } else {
+                                Text("HONDA", color = GlossWhite, fontSize = 52.sp, letterSpacing = 12.sp, fontWeight = FontWeight.Light)
+                            }
                         }
+                        lines.forEachIndexed { i, line ->
+                            AnimatedVisibility(i < shown, enter = fadeIn(tween(700)) + slideInVertically(tween(700)) { it / 2 }) {
+                                Text(
+                                    line,
+                                    color = if (i == 1) GlossWhite else Color(0xFFB7C2D8),
+                                    style = if (i == 1) MaterialTheme.typography.headlineSmall
+                                    else MaterialTheme.typography.titleMedium,
+                                    textAlign = TextAlign.Center,
+                                )
+                            }
+                        }
+                        Button(onClick = onDone, modifier = Modifier.padding(top = 10.dp)) { Text("Skip") }
                     }
                 } else {
                     Column(
@@ -220,17 +249,8 @@ fun WelcomeScreen(store: Store, onDone: () -> Unit) {
                             Modifier.fillMaxWidth(0.7f).height(2.dp)
                                 .background(Brush.horizontalGradient(listOf(Color.Transparent, Color(0xFF6F97F5), Color.Transparent))),
                         )
-                        lines.forEachIndexed { i, line ->
-                            AnimatedVisibility(i < shown, enter = fadeIn(tween(700)) + slideInVertically(tween(700)) { it / 2 }) {
-                                Text(
-                                    line,
-                                    color = if (i == 1) GlossWhite else Color(0xFFB7C2D8),
-                                    style = if (i == 1) MaterialTheme.typography.headlineMedium
-                                    else MaterialTheme.typography.titleMedium,
-                                    textAlign = TextAlign.Center,
-                                )
-                            }
-                        }
+                        Text("Welcome, ${store.driverName}", color = GlossWhite, style = MaterialTheme.typography.headlineMedium, textAlign = TextAlign.Center)
+                        Text("Your journey begins", color = Color(0xFFB7C2D8), style = MaterialTheme.typography.titleMedium)
                         Button(onClick = onDone, modifier = Modifier.padding(top = 10.dp)) { Text("Start driving") }
                     }
                 }
