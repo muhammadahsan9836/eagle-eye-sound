@@ -177,6 +177,8 @@ class DriveService : Service(), LocationListener {
         }
 
         fun start(context: Context) {
+            // Starting the service without location access would crash the app.
+            if (context.checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED) return
             runCatching { context.startForegroundService(Intent(context, DriveService::class.java)) }
         }
     }
