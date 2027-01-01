@@ -51,6 +51,14 @@ class Store(context: Context) {
         get() = prefs.getBoolean("showPhoto", false)
         set(value) = prefs.edit().putBoolean("showPhoto", value).apply()
 
+    var homeAddress: String
+        get() = prefs.getString("homeAddress", "") ?: ""
+        set(value) = prefs.edit().putString("homeAddress", value).apply()
+
+    var workAddress: String
+        get() = prefs.getString("workAddress", "") ?: ""
+        set(value) = prefs.edit().putString("workAddress", value).apply()
+
     var driverName: String
         get() = prefs.getString("driverName", "") ?: ""
         set(value) = prefs.edit().putString("driverName", value).apply()

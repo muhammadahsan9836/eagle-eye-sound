@@ -277,10 +277,6 @@ fun SettingsScreen(
             onValueChange = { limit = it.toInt(); store.speedLimit = limit },
             valueRange = 40f..160f,
         )
-        Title("Dashboard cards")
-        ALL_CARDS.forEach { card ->
-            Toggle(card, card !in hidden) { show -> onHidden(if (show) hidden - card else hidden + card) }
-        }
         Title("About")
         CarView(
             style = store.carStyle,

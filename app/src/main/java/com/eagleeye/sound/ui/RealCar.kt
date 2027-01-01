@@ -46,14 +46,18 @@ private fun loadAngle(assets: android.content.res.AssetManager, shot: Angle, kit
 
 /** The owner's own car on a black studio background. Swipe or tap to turn it. */
 @Composable
-fun RealCarView(kit: Int, modifier: Modifier = Modifier) {
+fun RealCarView(kit: Int, modifier: Modifier = Modifier, framed: Boolean = true) {
     val assets = LocalContext.current.assets
     var index by rememberSaveable { mutableIntStateOf(0) }
     val step = { by: Int -> index = (index + by + ANGLES.size) % ANGLES.size }
     Box(
         modifier
-            .clip(RoundedCornerShape(20.dp))
-            .background(Brush.verticalGradient(0f to Color(0xFF050608), .72f to Color(0xFF0B0D11), .9f to Color(0xFF232830), 1f to Color(0xFF07080A)))
+            .then(
+                if (framed) Modifier
+                    .clip(RoundedCornerShape(20.dp))
+                    .background(Brush.verticalGradient(0f to Color(0xFF050608), .72f to Color(0xFF0B0D11), .9f to Color(0xFF232830), 1f to Color(0xFF07080A)))
+                else Modifier,
+            )
             .pointerInput(Unit) {
                 var moved = 0f
                 detectHorizontalDragGestures(

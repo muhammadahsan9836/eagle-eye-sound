@@ -101,6 +101,7 @@ fun AppRoot(
                 else -> tab = Tab.DRIVE
             }
         }
+        val onHome = tab == Tab.DRIVE && !showGarage && !showConnect
         Scaffold(
             bottomBar = {
                 if (!wide) NavigationBar {
@@ -116,7 +117,7 @@ fun AppRoot(
             },
         ) { padding ->
             Row(Modifier.fillMaxSize().padding(padding)) {
-                if (wide) NavigationRail {
+                if (wide && !onHome) NavigationRail {
                     Tab.entries.forEach {
                         NavigationRailItem(
                             selected = tab == it && !showConnect,
@@ -127,7 +128,7 @@ fun AppRoot(
                 }
                 Column(Modifier.fillMaxSize()) {
                     val count = state.connected.size
-                    TextButton(
+                    if (!onHome) TextButton(
                         onClick = { showConnect = true; showGarage = false },
                         modifier = Modifier.align(Alignment.End).padding(horizontal = 8.dp),
                     ) {
@@ -150,11 +151,11 @@ fun AppRoot(
                     } else if (showConnect) {
                         ConnectScreen(state, ble, scan)
                     } else when (tab) {
-                        Tab.DRIVE -> DashboardScreen(
-                            state, ble, wide, hidden, style, autoSpin,
-                            speedLimit = store.speedLimit,
+                        Tab.DRIVE -> HomeScreen(
+                            state, ble, store, wide, style,
                             showPhoto = showPhoto,
                             onShowPhoto = { showPhoto = it; store.showPhoto = it },
+                            onTab = { select(it) },
                             onGarage = { showGarage = true },
                         ) { showConnect = true }
                         Tab.SOUND -> SoundScreen(state, ble, store)
