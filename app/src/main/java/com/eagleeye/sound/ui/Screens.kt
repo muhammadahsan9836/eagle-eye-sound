@@ -299,9 +299,6 @@ fun SettingsScreen(
                     store.online = it
                 }
                 Text("When on, your position is sent to OpenStreetMap (map) and Open-Meteo (weather).", Modifier.fillMaxWidth(), color = Steel)
-                FilledTonalButton(onClick = {
-                    runCatching { context.startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)) }
-                }) { Text("Allow song names from other apps") }
             }
             "Car" -> {
                 var style by remember { mutableStateOf(store.carStyle) }
@@ -330,9 +327,6 @@ fun SettingsScreen(
                 Text("Check these if something does not work.", Modifier.fillMaxWidth())
                 FilledTonalButton(onClick = { launch(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, true) }) {
                     Text("Location, Bluetooth, music, microphone")
-                }
-                FilledTonalButton(onClick = { launch(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS, false) }) {
-                    Text("Song names from other apps")
                 }
                 FilledTonalButton(onClick = { launch(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, true) }) {
                     Text("Open by itself (display over apps)")

@@ -1,10 +1,8 @@
 package com.eagleeye.sound.ui
 
 import android.Manifest
-import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
-import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.core.LinearEasing
@@ -50,7 +48,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.eagleeye.sound.media.MusicPlayer
-import com.eagleeye.sound.media.hasMediaAccess
 import com.eagleeye.sound.media.rememberNowPlaying
 import com.eagleeye.sound.media.songsOnPhone
 import kotlinx.coroutines.Dispatchers
@@ -163,11 +160,6 @@ private fun Player(modifier: Modifier) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             FilterChip(MusicPlayer.shuffle, { MusicPlayer.shuffle = !MusicPlayer.shuffle }, { Text("Shuffle") })
             FilterChip(MusicPlayer.repeat, { MusicPlayer.repeat = !MusicPlayer.repeat }, { Text("Repeat song") })
-        }
-        if (!hasMediaAccess(context)) {
-            TextButton(onClick = {
-                runCatching { context.startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)) }
-            }) { Text("Show song names from other apps") }
         }
     }
 }
