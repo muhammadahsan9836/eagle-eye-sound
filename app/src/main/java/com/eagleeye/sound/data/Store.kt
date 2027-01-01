@@ -60,12 +60,37 @@ class Store(context: Context) {
         set(value) = prefs.edit().putString("workAddress", value).apply()
 
     var driverName: String
-        get() = prefs.getString("driverName", "") ?: ""
+        get() = prefs.getString("driverName", "Muhammad Ahsan") ?: ""
         set(value) = prefs.edit().putString("driverName", value).apply()
 
     var greeting: Boolean
         get() = prefs.getBoolean("greeting", true)
         set(value) = prefs.edit().putBoolean("greeting", value).apply()
+
+    var welcomeText: String
+        get() = prefs.getString("welcomeText", null)
+            ?: "{greeting}\nWelcome, {name}\nYour journey begins\nHave a safe and beautiful journey"
+        set(value) = prefs.edit().putString("welcomeText", value).apply()
+
+    var voiceName: String
+        get() = prefs.getString("voiceName", "") ?: ""
+        set(value) = prefs.edit().putString("voiceName", value).apply()
+
+    var setupDone: Boolean
+        get() = prefs.getBoolean("setupDone", false)
+        set(value) = prefs.edit().putBoolean("setupDone", value).apply()
+
+    var startWithCar: Boolean
+        get() = prefs.getBoolean("startWithCar", false)
+        set(value) = prefs.edit().putBoolean("startWithCar", value).apply()
+
+    var carDevice: String
+        get() = prefs.getString("carDevice", "") ?: ""
+        set(value) = prefs.edit().putString("carDevice", value).apply()
+
+    var carDeviceName: String
+        get() = prefs.getString("carDeviceName", "") ?: ""
+        set(value) = prefs.edit().putString("carDeviceName", value).apply()
 
     var speedLimit: Int
         get() = prefs.getInt("speedLimit", 100)

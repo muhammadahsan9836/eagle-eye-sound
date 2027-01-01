@@ -258,18 +258,7 @@ fun SettingsScreen(
             store.autoReconnect = it
         }
         Title("Driver")
-        var driver by remember { mutableStateOf(store.driverName) }
-        OutlinedTextField(
-            value = driver,
-            onValueChange = { driver = it.take(20); store.driverName = driver },
-            label = { Text("Your name") },
-            singleLine = true,
-        )
-        var greet by remember { mutableStateOf(store.greeting) }
-        Toggle("Say welcome when the app opens", greet) {
-            greet = it
-            store.greeting = it
-        }
+        WelcomeSettings(store)
         var limit by remember { mutableStateOf(store.speedLimit) }
         Text("Speed warning above $limit km/h", Modifier.fillMaxWidth())
         Slider(

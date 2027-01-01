@@ -60,7 +60,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalView
+import androidx.activity.compose.BackHandler
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
@@ -107,13 +111,16 @@ fun HomeScreen(
     onConnect: () -> Unit,
 ) {
     val drive = rememberDrive()
+    var bigSpeed by rememberSaveable { mutableStateOf(false) }
     EagleTheme(dark = true) {
         Surface(Modifier.fillMaxSize(), color = Stage) {
-            if (wide) {
+            if (bigSpeed) {
+                DriveView(state, ble, drive, store.speedLimit) { bigSpeed = false }
+            } else if (wide) {
                 Row(Modifier.fillMaxSize().padding(8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     SideMenu(onTab)
                     Column(Modifier.weight(1f).fillMaxHeight(), horizontalAlignment = Alignment.CenterHorizontally) {
-                        Header(state, onGarage, onConnect)
+                        Header(state, onGarage, onConnect) { bigSpeed = true }
                         CarStage(style, showPhoto, onShowPhoto, Modifier.fillMaxWidth().weight(1f))
                         Speed(drive, store.speedLimit)
                         InfoBar()
@@ -129,7 +136,7 @@ fun HomeScreen(
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
-                    Header(state, onGarage, onConnect)
+                    Header(state, onGarage, onConnect) { bigSpeed = true }
                     CarStage(style, showPhoto, onShowPhoto, Modifier.fillMaxWidth().height(230.dp))
                     Speed(drive, store.speedLimit)
                     InfoBar()
@@ -193,12 +200,13 @@ private fun rememberNow(): Date {
 }
 
 @Composable
-private fun Header(state: HubState, onGarage: () -> Unit, onConnect: () -> Unit) {
+private fun Header(state: HubState, onGarage: () -> Unit, onConnect: () -> Unit, onDrive: () -> Unit) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
             Text("2005", style = MaterialTheme.typography.labelMedium, color = Soft)
             Text("Honda Civic", style = MaterialTheme.typography.titleLarge, maxLines = 1)
         }
+        TextButton(onClick = onDrive) { Text("Drive") }
         TextButton(onClick = onGarage) { Text("Garage") }
         FilledTonalButton(onClick = onConnect) {
             Icon(Icons.Filled.Bluetooth, contentDescription = null, modifier = Modifier.size(18.dp))
@@ -211,7 +219,7 @@ private fun Header(state: HubState, onGarage: () -> Unit, onConnect: () -> Unit)
 private fun CarStage(style: CarStyle, showPhoto: Boolean, onShowPhoto: (Boolean) -> Unit, modifier: Modifier) {
     val photo = rememberCarPhoto()
     val image = photo.image
-    Box(modifier) {
+    Box(modifier.background(Brush.radialGradient(listOf(Color(0x333D6BE0), Color.Transparent)))) {
         if (showPhoto && image != null) {
             Image(image, contentDescription = "Your car photo", modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
         } else {
@@ -374,6 +382,51 @@ private fun MusicPanel(state: HubState, ble: BleManager) {
         if (state.connected.size == 2) {
             Slider(value = state.balance, onValueChange = ble::setBalance, valueRange = -1f..1f)
             Text("Balance", style = MaterialTheme.typography.labelSmall, color = Soft)
+        }
+    }
+}
+
+/** Large speed for driving, with the time, direction and music controls. */
+@Composable
+private fun DriveView(state: HubState, ble: BleManager, drive: Drive, limit: Int, onClose: () -> Unit) {
+    val context = LocalContext.current
+    val view = LocalView.current
+    val now = rememberNow()
+    DisposableEffect(view) {
+        val before = view.keepScreenOn
+        view.keepScreenOn = true
+        onDispose { view.keepScreenOn = before }
+    }
+    BackHandler(onBack = onClose)
+    val over = (drive.speed ?: 0) > limit
+    Column(Modifier.fillMaxSize().padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text(DateFormat.getTimeFormat(context).format(now), Modifier.weight(1f), style = MaterialTheme.typography.headlineMedium)
+            drive.bearing?.let { Text("${it.roundToInt()}\u00B0   ", color = Soft) }
+            FilledTonalButton(onClick = onClose) { Text("Close") }
+        }
+        Column(
+            Modifier.weight(1f).fillMaxWidth().background(Brush.radialGradient(listOf(Color(0x403D6BE0), Color.Transparent))),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center,
+        ) {
+            if (!drive.granted) {
+                TextButton(onClick = drive.ask) { Text("Turn on GPS speed") }
+            } else {
+                Text(drive.speed?.toString() ?: "--", fontSize = 130.sp, color = if (over) EagleRed else GlossWhite)
+                Text(if (over) "Slow down. Limit is $limit km/h" else "km/h", color = if (over) EagleRed else Soft)
+            }
+        }
+        InfoBar()
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(24.dp)) {
+            IconButton(onClick = ble::previous) { Icon(Icons.Filled.SkipPrevious, contentDescription = "Previous track") }
+            FilledIconButton(onClick = ble::playPause, modifier = Modifier.size(56.dp)) {
+                Icon(
+                    if (state.playing) Icons.Filled.Pause else Icons.Filled.PlayArrow,
+                    contentDescription = if (state.playing) "Pause" else "Play",
+                )
+            }
+            IconButton(onClick = ble::next) { Icon(Icons.Filled.SkipNext, contentDescription = "Next track") }
         }
     }
 }

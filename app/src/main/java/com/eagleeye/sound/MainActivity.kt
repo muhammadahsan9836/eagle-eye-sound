@@ -1,9 +1,12 @@
 package com.eagleeye.sound
 
 import android.Manifest
+import android.content.Intent
+import android.os.SystemClock
+import androidx.compose.foundation.layout.Box
+import com.eagleeye.sound.ui.WelcomeScreen
 import android.os.Build
 import android.os.Bundle
-import android.speech.tts.TextToSpeech
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -17,20 +20,27 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 
 class MainActivity : ComponentActivity() {
-    private var voice: TextToSpeech? = null
+    private var welcome by mutableStateOf(false)
+    private var leftAt = 0L
 
-    /** Greets the driver with the phone's own offline voice. */
-    private fun greet(name: String) {
-        voice = TextToSpeech(applicationContext) { result ->
-            if (result == TextToSpeech.SUCCESS) {
-                voice?.speak("Welcome $name. Eagle eye is ready.", TextToSpeech.QUEUE_FLUSH, null, "hello")
-            }
-        }
+    fun showWelcome() {
+        welcome = true
     }
 
-    override fun onDestroy() {
-        voice?.shutdown()
-        super.onDestroy()
+    override fun onStart() {
+        super.onStart()
+        val away = SystemClock.elapsedRealtime() - leftAt
+        if (leftAt != 0L && away > 10 * 60_000L && (application as EagleApp).store.greeting) welcome = true
+    }
+
+    override fun onStop() {
+        leftAt = SystemClock.elapsedRealtime()
+        super.onStop()
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        if (intent.getBooleanExtra(EXTRA_WELCOME, false)) welcome = true
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -39,26 +49,37 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         val app = application as EagleApp
         applyKeepScreenOn(app.store.keepScreenOn)
+        if (savedInstanceState == null) welcome = app.store.greeting
         setContent {
-            var started by rememberSaveable { mutableStateOf(false) }
+            var started by rememberSaveable { mutableStateOf(app.store.setupDone) }
             if (!started) {
-                StartScreen(app.store) { name ->
-                    if (app.store.greeting) greet(name)
+                StartScreen(app.store) {
+                    app.store.setupDone = true
+                    welcome = app.store.greeting
                     started = true
                 }
-            } else AppRoot(
-                ble = app.ble,
-                store = app.store,
-                permissions = app.ble.requiredPermissions() +
-                    if (Build.VERSION.SDK_INT >= 33) arrayOf(Manifest.permission.POST_NOTIFICATIONS)
-                    else emptyArray(),
-                onKeepScreenOn = ::applyKeepScreenOn,
-            )
+            } else {
+                Box {
+                    AppRoot(
+                        ble = app.ble,
+                        store = app.store,
+                        permissions = app.ble.requiredPermissions() +
+                            if (Build.VERSION.SDK_INT >= 33) arrayOf(Manifest.permission.POST_NOTIFICATIONS)
+                            else emptyArray(),
+                        onKeepScreenOn = ::applyKeepScreenOn,
+                    )
+                    if (welcome) WelcomeScreen(app.store) { welcome = false }
+                }
+            }
         }
     }
 
     private fun applyKeepScreenOn(on: Boolean) {
         if (on) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         else window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+    }
+
+    companion object {
+        const val EXTRA_WELCOME = "welcome"
     }
 }

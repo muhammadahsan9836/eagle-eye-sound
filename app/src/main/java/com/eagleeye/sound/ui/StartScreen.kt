@@ -65,7 +65,7 @@ fun StartScreen(store: Store, onStart: (String) -> Unit) {
             }
             OutlinedTextField(
                 value = name,
-                onValueChange = { name = it.take(20); store.driverName = name },
+                onValueChange = { name = it.take(30); store.driverName = name },
                 label = { Text("Your name") },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth(),

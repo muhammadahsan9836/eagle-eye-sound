@@ -13,21 +13,21 @@ val Steel = Color(0xFF6B727D)
 val EagleRed = Color(0xFFE5232E)
 
 private val Night = darkColorScheme(
-    primary = GlossWhite,
-    onPrimary = DeepBlack,
+    primary = Color(0xFF6F97F5),
+    onPrimary = Color(0xFF071024),
     secondary = Chrome,
     onSecondary = DeepBlack,
-    secondaryContainer = Color(0xFF30353D),
+    secondaryContainer = Color(0xFF232A3A),
     onSecondaryContainer = GlossWhite,
     tertiary = EagleRed,
-    background = DeepBlack,
+    background = Color(0xFF0B0E14),
     onBackground = GlossWhite,
-    surface = DeepBlack,
+    surface = Color(0xFF0B0E14),
     onSurface = GlossWhite,
-    surfaceVariant = Color(0xFF14171C),
+    surfaceVariant = Color(0xFF1A1F2B),
     onSurfaceVariant = Chrome,
-    surfaceContainer = Color(0xFF0E1013),
-    surfaceContainerHighest = Color(0xFF22262D),
+    surfaceContainer = Color(0xFF131722),
+    surfaceContainerHighest = Color(0xFF283044),
     outline = Steel,
 )
 
