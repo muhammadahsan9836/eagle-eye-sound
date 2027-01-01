@@ -30,7 +30,7 @@ The file appears in `app/build/outputs/apk/debug/`.
 4. Widget: long-press the home screen. Tiles: edit your Quick Settings panel.
 
 ## Features
-Your own car photo on the dashboard, spoiler, body kit, black roof, rim colours, clock, phone temperature,
+Your own car photo on the dashboard, stock, mild or sport kit, your number plate, black roof, rim colours, clock, phone temperature,
 GPS speed with warning, trip distance, spoken welcome.
 
 Volume dial, play/pause, next/previous, lights (on/off, 12 patterns, colours), bass boost,

@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -91,10 +92,18 @@ fun GarageScreen(
             )
         }
         FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            FilterChip(style.spoiler, { onStyle(style.copy(spoiler = !style.spoiler)) }, { Text("Spoiler") })
-            FilterChip(style.bodyKit, { onStyle(style.copy(bodyKit = !style.bodyKit)) }, { Text("Body kit") })
+            listOf("My car" to CarStyle.STOCK, "Mild kit" to CarStyle.MILD, "Sport kit" to CarStyle.SPORT).forEach { (name, kit) ->
+                FilterChip(style.kit == kit, { onStyle(style.copy(kit = kit)) }, { Text(name) })
+            }
             FilterChip(style.blackRoof, { onStyle(style.copy(blackRoof = !style.blackRoof)) }, { Text("Black roof") })
         }
+        OutlinedTextField(
+            value = style.plate,
+            onValueChange = { onStyle(style.copy(plate = it.uppercase().take(8))) },
+            label = { Text("Number plate (stays on this phone)") },
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth(),
+        )
         Swatches("Paint", PAINTS, style.paint) { onStyle(style.copy(paint = it)) }
         Swatches("Rims", RIMS, style.rim) { onStyle(style.copy(rim = it)) }
     }

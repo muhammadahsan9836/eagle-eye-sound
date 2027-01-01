@@ -39,12 +39,12 @@ class Store(context: Context) {
         get() = CarStyle(
             paint = prefs.getInt("paint", 0xF4F6F9),
             rim = prefs.getInt("rim", 0xB9C0CA),
-            spoiler = prefs.getBoolean("spoiler", true),
-            bodyKit = prefs.getBoolean("bodyKit", true),
+            kit = prefs.getInt("kit", CarStyle.MILD),
+            plate = prefs.getString("plate", "") ?: "",
             blackRoof = prefs.getBoolean("blackRoof", false),
         )
         set(s) = prefs.edit().putInt("paint", s.paint).putInt("rim", s.rim)
-            .putBoolean("spoiler", s.spoiler).putBoolean("bodyKit", s.bodyKit)
+            .putInt("kit", s.kit).putString("plate", s.plate)
             .putBoolean("blackRoof", s.blackRoof).apply()
 
     var showPhoto: Boolean

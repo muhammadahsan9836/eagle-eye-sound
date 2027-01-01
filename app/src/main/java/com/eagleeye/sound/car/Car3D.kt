@@ -26,16 +26,24 @@ data class V(val x: Float, val y: Float, val z: Float) {
     }
 }
 
-enum class Surface { PAINT, GLASS, DARK, CHROME, TYRE, HEADLIGHT, EYE, TAIL, FLOOR, ROOF, RIM }
+enum class Surface { PAINT, GLASS, DARK, CHROME, TYRE, HEADLIGHT, EYE, TAIL, FLOOR, ROOF, RIM, AMBER, FOG, SMOKE, PLATE, BLUE, INK }
 
 /** What the driver customised. */
 data class CarStyle(
     val paint: Int = 0xF4F6F9,
     val rim: Int = 0xB9C0CA,
-    val spoiler: Boolean = true,
-    val bodyKit: Boolean = true,
+    /** [STOCK], [MILD] or [SPORT]. */
+    val kit: Int = MILD,
+    /** Number plate text. Typed by the owner and kept on the phone only. */
+    val plate: String = "",
     val blackRoof: Boolean = false,
-)
+) {
+    companion object {
+        const val STOCK = 0
+        const val MILD = 1
+        const val SPORT = 2
+    }
+}
 
 class Face(val points: List<V>, val surface: Surface)
 
@@ -55,8 +63,8 @@ object CarModel {
         floatArrayOf(-222f, 86f, 66f, 46f), floatArrayOf(-210f, 98f, 78f, 36f),
         floatArrayOf(-160f, 101f, 83f, 30f), floatArrayOf(-80f, 99f, 84f, 28f),
         floatArrayOf(0f, 95f, 85f, 28f), floatArrayOf(90f, 90f, 85f, 28f),
-        floatArrayOf(150f, 83f, 83f, 30f), floatArrayOf(195f, 75f, 78f, 34f),
-        floatArrayOf(214f, 71f, 73f, 38f), floatArrayOf(222f, 68f, 68f, 40f),
+        floatArrayOf(150f, 83f, 83f, 30f), floatArrayOf(195f, 75f, 78f, 31f),
+        floatArrayOf(214f, 71f, 73f, 31f), floatArrayOf(222f, 68f, 68f, 33f),
     )
     const val AXLE = 137f
     private const val WHEEL_R = 34f
@@ -90,6 +98,23 @@ object CarModel {
             V(x, top, -w * .76f), V(x, top - 6f, -w * .95f), V(x, mid, -w), V(x, low, -w * .95f),
         )
     }
+
+    // 5 x 7 letters, one number per row, bit 4 is the left column.
+    private val font: Map<Char, IntArray> by lazy { mapOf(
+        'A' to "14,17,17,31,17,17,17", 'B' to "30,17,17,30,17,17,30", 'C' to "14,17,16,16,16,17,14",
+        'D' to "30,17,17,17,17,17,30", 'E' to "31,16,16,30,16,16,31", 'F' to "31,16,16,30,16,16,16",
+        'G' to "14,17,16,23,17,17,14", 'H' to "17,17,17,31,17,17,17", 'I' to "14,4,4,4,4,4,14",
+        'J' to "7,2,2,2,2,18,12", 'K' to "17,18,20,24,20,18,17", 'L' to "16,16,16,16,16,16,31",
+        'M' to "17,27,21,21,17,17,17", 'N' to "17,25,21,19,17,17,17", 'O' to "14,17,17,17,17,17,14",
+        'P' to "30,17,17,30,16,16,16", 'Q' to "14,17,17,17,21,18,13", 'R' to "30,17,17,30,20,18,17",
+        'S' to "15,16,16,14,1,1,30", 'T' to "31,4,4,4,4,4,4", 'U' to "17,17,17,17,17,17,14",
+        'V' to "17,17,17,17,17,10,4", 'W' to "17,17,17,21,21,21,10", 'X' to "17,17,10,4,10,17,17",
+        'Y' to "17,17,10,4,4,4,4", 'Z' to "31,1,2,4,8,16,31", '0' to "14,17,19,21,25,17,14",
+        '1' to "4,12,4,4,4,4,14", '2' to "14,17,1,2,4,8,31", '3' to "31,2,4,2,1,17,14",
+        '4' to "2,6,10,18,31,2,2", '5' to "31,16,30,1,1,17,14", '6' to "6,8,16,30,17,17,14",
+        '7' to "31,1,2,4,8,8,8", '8' to "14,17,17,14,17,17,14", '9' to "14,17,17,15,1,2,12",
+        '-' to "0,0,0,31,0,0,0",
+    ).mapValues { (_, rows) -> rows.split(",").map { it.toInt() }.toIntArray() } }
 
     private val shell: List<Face> = build()
 
@@ -152,27 +177,84 @@ object CarModel {
         }
     }
 
+    /** A small flat shape on the nose (dir = 1) or the tail (dir = -1). Bigger layer sits on top. */
+    private fun MutableList<Face>.panel(dir: Float, layer: Int, s: Surface, vararg zy: Float) {
+        val x = dir * (222.6f + layer * .5f)
+        add(Face((0 until zy.size / 2).map { V(x, zy[it * 2 + 1], zy[it * 2]) }, s))
+    }
+
+    private fun MutableList<Face>.disc(dir: Float, layer: Int, s: Surface, z: Float, y: Float, r: Float) {
+        val x = dir * (222.6f + layer * .5f)
+        add(Face((0 until 12).map { V(x, y + r * sin(it * PI.toFloat() / 6), z + r * cos(it * PI.toFloat() / 6)) }, s))
+    }
+
+    /** The H badge. */
+    private fun MutableList<Face>.badge(dir: Float, y: Float) {
+        panel(dir, 2, Surface.CHROME, -7f, y - 6f, 7f, y - 6f, 8f, y + 6f, -8f, y + 6f)
+        panel(dir, 3, Surface.DARK, -5.5f, y - 4.5f, 5.5f, y - 4.5f, 6.3f, y + 4.5f, -6.3f, y + 4.5f)
+        listOf(-3.6f, 3.6f).forEach { z ->
+            panel(dir, 4, Surface.CHROME, z - 1.2f, y - 4.5f, z + 1.2f, y - 4.5f, z + 1.2f, y + 4.5f, z - 1.2f, y + 4.5f)
+        }
+        panel(dir, 5, Surface.CHROME, -3.6f, y - 1f, 3.6f, y - 1f, 3.6f, y + 1f, -3.6f, y + 1f)
+    }
+
     private fun details(f: MutableList<Face>) {
-        val front = 223f
-        // Sharp "eagle eye" headlights, wrapping round the corners
-        f.both(Surface.HEADLIGHT, V(front, 66f, 66f), V(front, 59f, 22f), V(front, 51f, 27f), V(front, 53f, 58f))
-        f.both(Surface.HEADLIGHT, V(front, 66f, 66f), V(front, 53f, 58f), V(212f, 58f, 75f), V(196f, 71f, 79f))
-        f.both(Surface.EYE, V(front + .8f, 61f, 46f), V(front + .8f, 59f, 39f), V(front + .8f, 54f, 40f), V(front + .8f, 55f, 47f))
-        // Grille and lower intake
-        f.add(Face(listOf(V(front, 61f, -17f), V(front, 61f, 17f), V(front, 50f, 13f), V(front, 50f, -13f)), Surface.DARK))
-        f.add(Face(listOf(V(front + .8f, 58f, -15f), V(front + .8f, 58f, 15f), V(front + .8f, 55.5f, 14f), V(front + .8f, 55.5f, -14f)), Surface.CHROME))
-        f.add(Face(listOf(V(front, 48f, -44f), V(front, 48f, 44f), V(front, 41f, 36f), V(front, 41f, -36f)), Surface.DARK))
-        // Tail lights and number plate
-        val rear = -223f
-        f.both(Surface.TAIL, V(rear, 84f, 64f), V(rear, 82f, 30f), V(rear, 66f, 34f), V(rear, 62f, 62f))
-        f.add(Face(listOf(V(rear, 78f, -22f), V(rear, 78f, 22f), V(rear, 63f, 22f), V(rear, 63f, -22f)), Surface.CHROME))
-        f.add(Face(listOf(V(rear, 55f, -56f), V(rear, 55f, 56f), V(rear, 47f, 52f), V(rear, 47f, -52f)), Surface.DARK))
-        // Door seams and handles
+        // Front: chrome bar over a body-colour grille with two slats
+        f.panel(1f, 1, Surface.CHROME, -30f, 64f, 30f, 64f, 31f, 67.5f, -31f, 67.5f)
+        f.panel(1f, 1, Surface.DARK, -28f, 60f, 28f, 60f, 29f, 63f, -29f, 63f)
+        f.panel(1f, 1, Surface.DARK, -23f, 53f, 23f, 53f, 26f, 55.5f, -26f, 55.5f)
+        f.badge(1f, 58.5f)
+        // Clear headlights with two round lamps and an amber corner
+        listOf(1f, -1f).forEach { s ->
+            f.panel(1f, 1, Surface.HEADLIGHT, 32f * s, 53f, 60f * s, 54f, 68f * s, 61f, 66f * s, 68f, 33f * s, 64f)
+            f.disc(1f, 2, Surface.CHROME, 53f * s, 60.5f, 6.2f)
+            f.disc(1f, 3, Surface.EYE, 53f * s, 60.5f, 4.4f)
+            f.disc(1f, 2, Surface.CHROME, 40f * s, 59.5f, 4.6f)
+            f.disc(1f, 3, Surface.EYE, 40f * s, 59.5f, 3f)
+            f.panel(1f, 4, Surface.AMBER, 61f * s, 60f, 66f * s, 62f, 65f * s, 66f, 60f * s, 65f)
+            // Fog lamps
+            f.panel(1f, 1, Surface.DARK, 40f * s, 35f, 63f * s, 38f, 62f * s, 47f, 38f * s, 45f)
+            f.panel(1f, 2, Surface.FOG, 43f * s, 38f, 59f * s, 40f, 58f * s, 45f, 42f * s, 43f)
+        }
+        f.both(Surface.HEADLIGHT, V(223f, 68f, 66f), V(223f, 61f, 68f), V(212f, 62f, 75.5f), V(194f, 72f, 79.5f))
+        // Lower intake and front lip
+        f.panel(1f, 1, Surface.DARK, -34f, 34f, 34f, 34f, 37f, 40f, -37f, 40f)
+        f.both(Surface.DARK, V(223f, 33.5f, 66f), V(223f, 35f, 66f), V(178f, 31f, 83f), V(178f, 29.5f, 83f))
+
+        // Rear: red lamps with a smoked lower half, chrome strip, badges
+        listOf(1f, -1f).forEach { s ->
+            f.panel(-1f, 1, Surface.TAIL, 35f * s, 74f, 64f * s, 74f, 66f * s, 87f, 34f * s, 85f)
+            f.panel(-1f, 1, Surface.SMOKE, 36f * s, 62f, 62f * s, 63f, 64f * s, 74f, 35f * s, 74f)
+            f.disc(-1f, 2, Surface.SMOKE, 43f * s, 79.5f, 5.8f)
+            f.disc(-1f, 3, Surface.TAIL, 43f * s, 79.5f, 4.2f)
+            f.disc(-1f, 2, Surface.SMOKE, 55f * s, 80f, 5.8f)
+            f.disc(-1f, 3, Surface.TAIL, 55f * s, 80f, 4.2f)
+        }
+        f.badge(-1f, 83f)
+        f.panel(-1f, 1, Surface.CHROME, -30f, 73f, 30f, 73f, 31f, 77f, -31f, 77f)
+        f.panel(-1f, 1, Surface.DARK, -56f, 47f, 56f, 47f, 54f, 49f, -54f, 49f)
+        word(f, "CIVIC", V(-223.6f, 58f, 34f), V(0f, 0f, 1f), V(0f, -1f, 0f), .95f, Surface.INK)
+        word(f, "VTI", V(-223.6f, 58f, -50f), V(0f, 0f, 1f), V(0f, -1f, 0f), .95f, Surface.INK)
+        // Rear window sticker
+        word(f, "CIVIC", V(-92f, 137.5f, -14f), V(0f, 0f, 1f), V(-.88f, -.47f, 0f), .95f, Surface.PLATE)
+        // Exhaust
+        tube(f, V(-200f, 31f, -48f), V(-228f, 31f, -48f), 4.5f)
+
+        // Door seams, handles and side mouldings
         listOf(86f, -6f, -92f).forEach { x ->
             f.both(Surface.DARK, V(x, 40f, 86.5f), V(x + 1.8f, 40f, 86.5f), V(x + 1.8f, 82f, 85f), V(x, 82f, 85f))
         }
         listOf(14f, -74f).forEach { x ->
             f.both(Surface.CHROME, V(x, 78f, 87f), V(x + 18f, 78f, 87f), V(x + 18f, 74f, 87f), V(x, 74f, 87f))
+        }
+        f.both(Surface.PAINT, V(-96f, 57f, 87.5f), V(92f, 57f, 87.5f), V(92f, 63f, 87.5f), V(-96f, 63f, 87.5f))
+        f.both(Surface.SMOKE, V(-96f, 55.5f, 87.4f), V(92f, 55.5f, 87.4f), V(92f, 57f, 87.4f), V(-96f, 57f, 87.4f))
+        // Side markers: amber in front, red at the back
+        f.both(Surface.AMBER, V(103f, 66f, 87f), V(113f, 66f, 87f), V(113f, 71f, 87f), V(103f, 71f, 87f))
+        f.both(Surface.TAIL, V(-196f, 56f, 84f), V(-183f, 56f, 85f), V(-183f, 61f, 85f), V(-196f, 61f, 84f))
+        // Black mud flaps behind each wheel
+        listOf(AXLE, -AXLE).forEach { axle ->
+            f.both(Surface.DARK, V(axle - 39f, 42f, 87.5f), V(axle - 45f, 42f, 87.5f), V(axle - 48f, 17f, 87.5f), V(axle - 39f, 17f, 87.5f))
         }
         // Mirrors
         listOf(1f, -1f).forEach { s ->
@@ -187,9 +269,49 @@ object CarModel {
         }
     }
 
+    /** Writes text on a flat surface: [at] is the top left, [right] and [down] are unit vectors. */
+    private fun word(f: MutableList<Face>, text: String, at: V, right: V, down: V, cell: Float, s: Surface) {
+        text.uppercase().forEachIndexed { i, c ->
+            val rows = font[c] ?: return@forEachIndexed
+            for (r in 0 until 7) for (col in 0 until 5) {
+                if (rows[r] and (16 shr col) == 0) continue
+                val p = at + right * ((i * 6 + col) * cell) + down * (r * cell)
+                f.quad(p, p + right * cell, p + right * cell + down * cell, p + down * cell, s)
+            }
+        }
+    }
+
+    private fun plates(text: String): List<Face> {
+        val f = mutableListOf<Face>()
+        val shown = text.trim().uppercase().take(8)
+        listOf(Triple(1f, 51.5f, 37.5f), Triple(-1f, 72f, 58f)).forEach { (dir, top, low) ->
+            f.panel(dir, 6, Surface.DARK, -27f, low - 1.2f, 27f, low - 1.2f, 27f, top + 1.2f, -27f, top + 1.2f)
+            f.panel(dir, 7, Surface.PLATE, -26f, low, 26f, low, 26f, top, -26f, top)
+            // Blue strip on the reader's left
+            val left = if (dir > 0) 26f else -26f
+            val inner = if (dir > 0) 18f else -18f
+            f.panel(dir, 8, Surface.BLUE, left, low, inner, low, inner, top, left, top)
+            if (shown.isNotEmpty()) {
+                val cell = min(1.25f, 41f / (shown.length * 6 - 1))
+                val wide = (shown.length * 6 - 1) * cell
+                // Centre of the white area, mirrored for the front so it reads the right way
+                val right = V(0f, 0f, -dir)
+                val start = V(dir * 227.2f, (top + low) / 2f + 3.5f * cell, -4f * dir) - right * (wide / 2f)
+                word(f, shown, start, right, V(0f, -1f, 0f), cell, Surface.INK)
+            }
+        }
+        return f
+    }
+
+    private fun tube(f: MutableList<Face>, a: V, b: V, r: Float) {
+        fun ring(c: V, i: Int) = c + V(0f, r * sin(i * PI.toFloat() / 5), r * cos(i * PI.toFloat() / 5))
+        for (i in 0 until 10) f.quad(ring(a, i), ring(b, i), ring(b, i + 1), ring(a, i + 1), Surface.CHROME)
+        f.add(Face((0 until 10).map { ring(b, it) }, Surface.DARK))
+    }
+
     private fun wheels(spin: Float): List<Face> {
         val faces = mutableListOf<Face>()
-        val steps = 24
+        val steps = 28
         fun ring(x: Float, r: Float, z: Float, angle: Float) =
             V(x + r * cos(angle), WHEEL_R + r * sin(angle), z)
         listOf(AXLE, -AXLE).forEach { x ->
@@ -200,41 +322,70 @@ object CarModel {
                     val a = (2 * PI * i / steps).toFloat()
                     val b = (2 * PI * (i + 1) / steps).toFloat()
                     faces.quad(ring(x, WHEEL_R, outer, a), ring(x, WHEEL_R, outer, b), ring(x, WHEEL_R, inner, b), ring(x, WHEEL_R, inner, a), Surface.TYRE)
-                    faces.quad(ring(x, WHEEL_R, outer, a), ring(x, WHEEL_R, outer, b), ring(x, 23f, outer, b), ring(x, 23f, outer, a), Surface.TYRE)
-                    faces.quad(ring(x, 23f, outer, a), ring(x, 23f, outer, b), ring(x, 19f, outer, b), ring(x, 19f, outer, a), Surface.RIM)
-                    faces.add(Face(listOf(V(x, WHEEL_R, outer - 4f * s), ring(x, 19f, outer - 4f * s, a), ring(x, 19f, outer - 4f * s, b)), Surface.DARK))
+                    faces.quad(ring(x, WHEEL_R, outer, a), ring(x, WHEEL_R, outer, b), ring(x, 25f, outer, b), ring(x, 25f, outer, a), Surface.TYRE)
+                    faces.quad(ring(x, 25f, outer, a), ring(x, 25f, outer, b), ring(x, 22f, outer, b), ring(x, 22f, outer, a), Surface.RIM)
+                    faces.add(Face(listOf(V(x, WHEEL_R, outer - 4f * s), ring(x, 22f, outer - 4f * s, a), ring(x, 22f, outer - 4f * s, b)), Surface.DARK))
                 }
-                for (k in 0 until 5) {
-                    val a = -spin + (2 * PI * k / 5).toFloat()
+                // Seven spokes, like the real alloys
+                for (k in 0 until 7) {
+                    val a = -spin + (2 * PI * k / 7).toFloat()
                     val z = outer + .6f * s
-                    faces.quad(ring(x, 4f, z, a - 1.2f), ring(x, 21f, z, a - .15f), ring(x, 21f, z, a + .15f), ring(x, 4f, z, a + 1.2f), Surface.RIM)
+                    faces.quad(ring(x, 6f, z, a - .42f), ring(x, 23f, z, a - .16f), ring(x, 23f, z, a + .16f), ring(x, 6f, z, a + .42f), Surface.RIM)
                 }
+                faces.add(Face((0 until 12).map { ring(x, 7.5f, outer + 1.2f * s, it * PI.toFloat() / 6) }, Surface.RIM))
+                faces.add(Face((0 until 10).map { ring(x, 2.8f, outer + 1.8f * s, it * PI.toFloat() / 5) }, Surface.DARK))
             }
         }
         return faces
     }
 
-    private val spoilerParts: List<Face> = mutableListOf<Face>().apply {
-        val top = listOf(V(-216f, 121f, -76f), V(-216f, 121f, 76f), V(-192f, 116f, 76f), V(-192f, 116f, -76f))
-        val under = top.map { it + V(0f, -6f, 0f) }
+    /** Dark rain visors along the top of the side windows. */
+    private val visors: List<Face> = mutableListOf<Face>().apply {
+        val edge = listOf(V(70f, 111f, 73f), V(38f, 131f, 70f), V(5f, 138f, 70f), V(-45f, 138.5f, 70f), V(-80f, 132f, 69f), V(-108f, 118f, 72f))
+        for (i in 1 until edge.size) {
+            val a = edge[i - 1]
+            val b = edge[i]
+            both(Surface.SMOKE, a, b, b + V(0f, -6.5f, 2f), a + V(0f, -6.5f, 2f))
+        }
+    }
+
+    /** A flat wing with a dark underside and two legs. */
+    private fun wing(front: Float, back: Float, y: Float, base: Float, half: Float, legs: Float): List<Face> = mutableListOf<Face>().apply {
+        val top = listOf(V(back, y + 2f, -half), V(back, y + 2f, half), V(front, y, half), V(front, y, -half))
+        val under = top.map { it + V(0f, -4f, 0f) }
         add(Face(top, Surface.PAINT))
         add(Face(under, Surface.DARK))
         for (i in top.indices) {
             val j = (i + 1) % top.size
             quad(top[i], top[j], under[j], under[i], Surface.PAINT)
         }
-        both(Surface.PAINT, V(-212f, 100f, 58f), V(-196f, 100f, 58f), V(-198f, 115f, 58f), V(-212f, 116f, 58f))
+        if (legs > 0f) both(Surface.PAINT, V(back + 2f, base, legs), V(front - 2f, base, legs), V(front - 5f, y - 3f, legs), V(back + 2f, y - 2f, legs))
     }
 
-    private val kitParts: List<Face> = mutableListOf<Face>().apply {
-        // side skirts
+    /** The small boot lip the car left the showroom with. */
+    private val stockLip = wing(-196f, -214f, 100f, 96f, 70f, 0f) +
+        mutableListOf<Face>().apply { both(Surface.PAINT, V(-214f, 98f, 70f), V(-196f, 100f, 70f), V(-214f, 94f, 70f)) }
+
+    private val mildKit: List<Face> = wing(-194f, -218f, 108f, 98f, 72f, 60f) + mutableListOf<Face>().apply {
         both(Surface.PAINT, V(-94f, 33f, 88f), V(94f, 33f, 88f), V(90f, 22f, 90f), V(-90f, 22f, 90f))
-        // front lip
-        add(Face(listOf(V(224f, 42f, -62f), V(224f, 42f, 62f), V(232f, 29f, 58f), V(232f, 29f, -58f)), Surface.PAINT))
-        add(Face(listOf(V(232f, 29f, -58f), V(232f, 29f, 58f), V(210f, 27f, 62f), V(210f, 27f, -62f)), Surface.DARK))
-        both(Surface.PAINT, V(224f, 42f, 62f), V(232f, 29f, 58f), V(180f, 25f, 84f), V(180f, 35f, 84f))
-        // rear diffuser
-        add(Face(listOf(V(-224f, 46f, -58f), V(-224f, 46f, 58f), V(-214f, 30f, 54f), V(-214f, 30f, -54f)), Surface.DARK))
+        add(Face(listOf(V(223f, 35f, -62f), V(223f, 35f, 62f), V(230f, 25f, 58f), V(230f, 25f, -58f)), Surface.PAINT))
+        add(Face(listOf(V(230f, 25f, -58f), V(230f, 25f, 58f), V(210f, 25f, 62f), V(210f, 25f, -62f)), Surface.DARK))
+        both(Surface.PAINT, V(223f, 35f, 62f), V(230f, 25f, 58f), V(178f, 23f, 84f), V(178f, 31f, 84f))
+        add(Face(listOf(V(-224f, 46f, -58f), V(-224f, 46f, 58f), V(-216f, 32f, 54f), V(-216f, 32f, -54f)), Surface.DARK))
+    }
+
+    private val sportKit: List<Face> = wing(-190f, -222f, 124f, 98f, 82f, 56f) + mutableListOf<Face>().apply {
+        both(Surface.PAINT, V(-96f, 35f, 89f), V(96f, 35f, 89f), V(92f, 21f, 93f), V(-92f, 21f, 93f))
+        both(Surface.DARK, V(-92f, 21f, 93f), V(92f, 21f, 93f), V(90f, 16f, 93f), V(-90f, 16f, 93f))
+        add(Face(listOf(V(223f, 36f, -66f), V(223f, 36f, 66f), V(234f, 23f, 62f), V(234f, 23f, -62f)), Surface.PAINT))
+        add(Face(listOf(V(234f, 23f, -62f), V(234f, 23f, 62f), V(244f, 19f, 60f), V(244f, 19f, -60f)), Surface.DARK))
+        both(Surface.PAINT, V(223f, 36f, 66f), V(234f, 23f, 62f), V(176f, 20f, 86f), V(176f, 33f, 86f))
+        add(Face(listOf(V(-224f, 47f, -62f), V(-224f, 47f, 62f), V(-218f, 26f, 58f), V(-218f, 26f, -58f)), Surface.DARK))
+        listOf(-22f, 0f, 22f).forEach { z ->
+            add(Face(listOf(V(-224f, 40f, z), V(-232f, 24f, z), V(-212f, 26f, z)), Surface.SMOKE))
+        }
+        tube(this, V(-200f, 31f, 40f), V(-230f, 31f, 40f), 5f)
+        tube(this, V(-200f, 31f, 52f), V(-230f, 31f, 52f), 5f)
     }
 
     private fun floor(): List<Face> = (0 until 40).map { i ->
@@ -244,14 +395,16 @@ object CarModel {
     }
 
     fun faces(spin: Float, style: CarStyle): List<Face> {
-        val all = floor() + shell + wheels(spin)
-        val spoiler = if (style.spoiler) spoilerParts else emptyList()
-        val kit = if (style.bodyKit) kitParts else emptyList()
-        return all + spoiler + kit
+        val extras = when (style.kit) {
+            CarStyle.SPORT -> sportKit
+            CarStyle.MILD -> mildKit
+            else -> stockLip
+        }
+        return floor() + shell + visors + wheels(spin) + plates(style.plate) + extras
     }
 
     /** Points where the headlight glow is drawn. */
-    val lamps = listOf(V(225f, 60f, 44f), V(225f, 60f, -44f))
+    val lamps = listOf(V(226f, 60f, 52f), V(226f, 60f, -52f))
 }
 
 class CarRenderer(private val width: Int, private val height: Int) {
@@ -349,6 +502,12 @@ class CarRenderer(private val width: Int, private val height: Int) {
             Surface.EYE -> look.glow?.let { argb(255, (it shr 16) and 0xFF, (it shr 8) and 0xFF, it and 0xFF) }
                 ?: lit(0x2A303A, .7f, 40f, .6f)
             Surface.TAIL -> argb(255, 150 + (105 * look.tail).toInt(), (40 * look.tail).toInt() + 8, 20)
+            Surface.AMBER -> lit(0xD98A1E, .75f, 30f, .4f)
+            Surface.FOG -> if (look.glow != null) argb(255, 255, 214, 120) else lit(0x6E7580, .7f, 40f, .7f)
+            Surface.SMOKE -> lit(0x2A1418, .7f, 40f, .35f)
+            Surface.PLATE -> lit(0xF1F1EA, .85f, 20f, .05f)
+            Surface.BLUE -> lit(0x2E9BD6, .85f, 20f, .05f)
+            Surface.INK -> argb(255, 16, 18, 22)
             Surface.FLOOR -> argb(255, 0, 0, 0)
         }
     }
